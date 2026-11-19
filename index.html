@@ -277,15 +277,17 @@ pre.json{flex:1;margin:0;overflow:auto;background:#151B12;color:#E4EBDC;border-r
 .phone .menu.tiles .mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .phone .menu.tiles .mtile{min-height:104px;padding:12px}
 .phone .menu.tiles .mhome .mt-s{display:none}
+.autobar{border:1px solid var(--line2);background:var(--surface);border-radius:12px;padding:10px 16px;font-size:15px;font-weight:700;max-width:min(560px,92%);text-align:center}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 var STORE_KEY = 'bar-caisse';
-/* Reprise : avant la v18, ces réglages étaient enregistrés par erreur sous « undefined-… ». On les recopie une fois sous le bon nom. */
+/* v19 : le catalogue ne se modifie plus sur la tablette (uniquement dans l'app Admin).
+   Les anciens réglages de la tablette (articles ajoutés, articles désactivés, prix modifiés) sont effacés. */
 ['-ajouts', '-desactives', '-prix'].forEach(function (s) {
-  try { var v = localStorage.getItem('undefined' + s); if (v != null && localStorage.getItem(STORE_KEY + s) == null) localStorage.setItem(STORE_KEY + s, v); if (v != null) localStorage.removeItem('undefined' + s); } catch (e) {}
+  try { localStorage.removeItem(STORE_KEY + s); localStorage.removeItem('undefined' + s); } catch (e) {}
 });
 (function () {
 'use strict';
@@ -438,10 +440,12 @@ var STORAGE_LIMIT = 5000000;
 function storageUsed() { var n = 0; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {} return n; }
 function storageMo(n) { return (n / 1000000).toFixed(1).replace('.', ',') + ' Mo'; }
 function refreshUsage() { S.usedPct = Math.round(storageUsed() * 100 / STORAGE_LIMIT); }
-function persist() {
+function persist(noSync) {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({ placeId: S.placeId, days: S.days, openedDate: S.openedDate, exported: S.exported }));
-    refreshUsage(); return true;
+    refreshUsage();
+    if (!noSync && typeof autoSchedule === 'function') autoSchedule(AUTO_DELAI); // modification : envoi automatique un peu plus tard
+    return true;
   } catch (e) { S.modal = 'storage'; S.menu = false; refreshUsage(); return false; }
 }
 
@@ -480,14 +484,15 @@ function dayFile(date) {
    Chaque appareil le déverrouille une fois avec la phrase de passe. Rien n'est envoyé sans un appui sur « Envoyer ».
    Clé à préparer avec l'app admin (Paramètres > Préparer la clé chiffrée) : jeton des CAISSES + phrase des CAISSES. */
 var GH_REPO = 'scraper147/ventes';
-var CLE_CHIFFREE = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"5IZtB3dQO9ai0MwpOlomjg==","iv":"86amDE8FvOCiCDGl","data":"wOVUYuUolCQQadXsUb0ROhr0jWbh4xUYwGzesbv/g+vYObhfjXzhgVcZagBTguF0pvFyOU+HmRJZdfwh2Iz6obVMBltBCbmY7uh2G+TLtgbnHsfdtD/X2bXPdRnYoP1uJwnCOwc0nXpq8TIEmw=="};
+var CLE_CHIFFREE = {"v":1,"kdf":"PBKDF2-SHA256","iter":600000,"salt":"yR6vFZ33qDHHcgluD3Nmaw==","iv":"QudyDQe+UoKm3H+a","data":"zK5AQVEfQtweL6xhzwKVEv9RJL7s+ICJzaxN2lFCKuSQnRc3xvvUrTYZn1C89r3w2CojElqmdephvSU9DNTE3PzryJyYXm1m20aNcmZa4t6WutKvtOIWIa4BNdr5EIlwIL2FxyxkyVY0gVKCcg==","nom":"Clé de vente"}; // « Clé de vente » fournie le 19/11
 var GH_KEY = STORE_KEY + '-github';
 var GH = {};
 try { GH = JSON.parse(localStorage.getItem(GH_KEY)) || {}; } catch (e) { GH = {}; }
 if (!GH.appareil) GH.appareil = Math.random().toString(36).slice(2, 6);
 if (!GH.envois) GH.envois = {};
 function saveGh() { try { localStorage.setItem(GH_KEY, JSON.stringify(GH)); return true; } catch (e) { return false; } }
-function ghReady() { return !!GH.token; }
+function ghConfigured() { return !!(GH_REPO && CLE_CHIFFREE); }
+function ghReady() { return ghConfigured() && !!GH.token; }
 function normPass(p) { return String(p || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); }
 function b64d(str) { var s = atob(str), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
 function decryptToken(blob, pass) {
@@ -515,28 +520,90 @@ function ghPath(date) {
   var pl = placeOf(date) || {};
   return 'bar/' + date + '_' + (slug(pl.id || 'pdv').slice(0, 12) || 'pdv') + '_' + (slug(pl.nom || 'bar').slice(0, 24) || 'bar') + '_' + GH.appareil + '.json';
 }
+function daySig(date) { var l = salesOf(date), pl = placeOf(date) || {}; return l.length + '|' + r2(l.reduce(function (a, v) { return a + v.total; }, 0)) + '|' + l.filter(function (v) { return v.annulation; }).length + '|' + (pl.id || '') + '|' + (pl.nom || ''); }
+function ghUrl(path) { return '/repos/' + GH_REPO + '/contents/' + path.split('/').map(encodeURIComponent).join('/'); }
+/* Envoi d'un jour (remplace le fichier de cette tablette). Lance une exception (code HTTP, ou 0 sans réseau) en cas d'échec. */
+async function ghPut(date, auto) {
+  var sig = daySig(date), path = ghPath(date), url = ghUrl(path), pl = placeOf(date);
+  var body = { message: (auto ? 'Envoi automatique · ' : '') + 'Ventes du ' + date.split('-').reverse().join('/') + ', ' + (pl ? pl.nom : '') + ' (appareil ' + GH.appareil + ')',
+               content: b64utf8(JSON.stringify(dayFile(date), null, 2)) };
+  var old = GH.chemins && GH.chemins[date]; // ancien nom de fichier (point de vente changé) : supprimé pour ne pas compter deux fois
+  for (var essai = 0; essai < 2; essai++) {
+    var g = await ghApi('GET', url, GH.token);
+    if (g.ok) body.sha = (await g.json()).sha; else if (g.status === 404) delete body.sha; else throw g.status;
+    var r = await ghApi('PUT', url, GH.token, body);
+    if (r.ok) break;
+    if ((r.status === 409 || r.status === 422) && essai === 0) continue; // fichier modifié entre-temps : on relit et on réessaie
+    throw r.status;
+  }
+  if (old && old !== path) {
+    try { var go = await ghApi('GET', ghUrl(old), GH.token); if (go.ok) await ghApi('DELETE', ghUrl(old), GH.token, { message: 'Changement de point de vente, appareil ' + GH.appareil, sha: (await go.json()).sha }); } catch (e) {}
+  }
+  GH.envois[date] = isoLocal(new Date()); GH.chemins = GH.chemins || {}; GH.chemins[date] = path;
+  GH.sig = GH.sig || {}; GH.sig[date] = sig; saveGh();
+  S.exported[date] = true; persist(true);
+  return path;
+}
 async function ghSend(date) {
   if (S.ghBusy || !ghReady()) return;
   S.ghBusy = date; S.menu = false; render();
-  var path = ghPath(date), url = '/repos/' + GH_REPO + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
-  var pl = placeOf(date);
-  var body = { message: 'Ventes du ' + date.split('-').reverse().join('/') + ', ' + (pl ? pl.nom : '') + ' (appareil ' + GH.appareil + ')',
-               content: b64utf8(JSON.stringify(dayFile(date), null, 2)) };
   try {
-    for (var essai = 0; essai < 2; essai++) {
-      var g = await ghApi('GET', url, GH.token);
-      if (g.ok) body.sha = (await g.json()).sha; else if (g.status === 404) delete body.sha; else throw g.status;
-      var r = await ghApi('PUT', url, GH.token, body);
-      if (r.ok) break;
-      if ((r.status === 409 || r.status === 422) && essai === 0) continue; // fichier modifié entre-temps : on relit et on réessaie
-      throw r.status;
-    }
-    GH.envois[date] = isoLocal(new Date()); saveGh();
-    S.exported[date] = true; persist();
+    var path = await ghPut(date, false);
+    AUTO.err = null; AUTO.last = Date.now();
     toast('Envoyé sur GitHub à ' + GH.envois[date].slice(11, 16) + ' : ' + path);
   } catch (e) {
+    if (e === 401) { delete GH.token; saveGh(); } // jeton refusé : il faudra déverrouiller à nouveau
     S.ghResult = { text: ghError(typeof e === 'number' ? e : 0) }; S.modal = 'ghres';
   } finally { S.ghBusy = null; render(); }
+}
+
+/* ---------- Envoi automatique (repris de la caisse sapins) ----------
+   Dès que la tablette a internet (et que l'envoi est déverrouillé), chaque jour modifié depuis son dernier envoi
+   est envoyé, sans action ni message. Après une vente ou une annulation : envoi ~15 s plus tard, au plus une fois par minute.
+   Vérification aussi au démarrage, au retour du réseau, au retour de l'app au premier plan et toutes les minutes. */
+var AUTO_DELAI = 15000, AUTO_MIN_INTERVALLE = 60000;
+var AUTO = { timer: null, last: 0, err: null };
+function daysToSend() {
+  GH.sig = GH.sig || {};
+  return Object.keys(S.days).filter(function (d) { return S.days[d] && S.days[d].length && GH.sig[d] !== daySig(d); }).sort();
+}
+function autoSchedule(delay) { if (!ghConfigured()) return; clearTimeout(AUTO.timer); AUTO.timer = setTimeout(autoSync, delay); }
+async function autoSync() {
+  if (!ghReady() || S.ghBusy || navigator.onLine === false) return;
+  var todo = daysToSend(); if (!todo.length) return;
+  var wait = AUTO.last + AUTO_MIN_INTERVALLE - Date.now();
+  if (wait > 0 && !AUTO.err) { autoSchedule(wait); return; }
+  S.ghBusy = 'auto'; render();
+  try { for (var i = 0; i < todo.length; i++) await ghPut(todo[i], true); AUTO.err = null; }
+  catch (e) { if (e === 401) { delete GH.token; saveGh(); } AUTO.err = typeof e === 'number' ? e : 0; }
+  finally { AUTO.last = Date.now(); S.ghBusy = null; render(); }
+}
+/* État de l'envoi automatique, pour le bandeau de l'accueil (t) et la mention de l'en-tête (court) */
+function autoStatus() {
+  if (!ghConfigured()) return null;
+  if (!ghReady()) return { ko: true, court: 'Envoi auto inactif', t: 'Envoi automatique inactif : touchez pour déverrouiller GitHub' };
+  if (S.ghBusy === 'auto') return { court: 'Envoi…', t: 'Envoi automatique en cours…' };
+  var n = daysToSend().length, last = Object.keys(GH.envois).map(function (k) { return GH.envois[k]; }).sort().pop();
+  if (n) {
+    if (navigator.onLine === false) return { warn: true, court: 'En attente de réseau', t: 'Pas de réseau : ' + n + ' jour' + (n > 1 ? 's' : '') + ' à envoyer dès le retour d\u2019internet' };
+    if (AUTO.err === 401) return { ko: true, court: 'Envoi auto inactif', t: 'GitHub refuse le jeton : touchez pour déverrouiller à nouveau' };
+    if (AUTO.err != null) return { warn: true, court: 'Nouvel essai bientôt', t: 'Dernier envoi automatique échoué (' + ghError(AUTO.err) + ') : nouvel essai automatique' };
+    return { court: 'Envoi prévu', t: 'Envoi automatique dans quelques instants' };
+  }
+  return { ok: true, court: last ? 'À jour ' + last.slice(11, 16) : 'À jour', t: last ? 'Envoi automatique : à jour (dernier envoi le ' + frDate(last).slice(0, 5) + ' à ' + last.slice(11, 16) + ')' : 'Envoi automatique actif : rien à envoyer' };
+}
+window.addEventListener('online', function () { autoSchedule(2000); render(); });
+window.addEventListener('offline', function () { render(); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') autoSchedule(3000); });
+setInterval(function () { autoSync(); }, 60000);
+function vAutoBar() {
+  var a = autoStatus(); if (!a) return '';
+  var st = a.ko ? 'background:var(--warn-bg);color:var(--red);border-color:var(--red)' : a.warn ? 'background:var(--warn-bg);color:var(--warn-text)' : 'color:var(--muted)';
+  return '<button class="autobar" data-a="openGh" style="' + st + '">☁ ' + esc(a.t) + '</button>';
+}
+function vAutoMini(sep) {
+  var a = autoStatus(); if (!a) return '';
+  return sep + '<span data-a="openGh" style="cursor:pointer;font-weight:700;white-space:nowrap;color:' + (a.ko ? 'var(--red)' : a.warn ? 'var(--amber)' : 'var(--faint)') + '">☁ ' + esc(PHONE ? a.court.replace('Envoi auto inactif', 'Envoi inactif').replace('En attente de réseau', 'Attente réseau') : a.court) + '</span>';
 }
 async function ghUnlock() {
   if (!CLE_CHIFFREE) { S.ghMsg = { ok: false, text: 'La clé chiffrée n\u2019est pas encore installée dans cette version de la caisse.' }; render(); return; }
@@ -548,6 +615,7 @@ async function ghUnlock() {
   GH.token = token; saveGh(); S.ghPass = '';
   S.ghMsg = { ok: true, text: 'Déverrouillé sur cet appareil. Vérification de l\u2019accès au dépôt…' }; render();
   await ghTest();
+  AUTO.err = null; autoSchedule(1000);
   if (S.ghPending && S.ghMsg && S.ghMsg.ok) { var d = S.ghPending; S.ghPending = null; S.modal = S.ghBack || null; S.ghBack = null; ghSend(d); }
 }
 async function ghTest() {
@@ -578,7 +646,7 @@ var A = {
   toggleMenu: function () { S.menu = !S.menu; },
   openCart: function () { S.cartOpen = true; S.menu = false; },
   closeCart: function () { S.cartOpen = false; },
-  toggleTheme: function () { var t = isDark() ? 'dark' : 'light'; applyTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch (e) {} },
+  toggleTheme: function () { var t = isDark() ? 'light' : 'dark'; applyTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch (e) {} },
   cat: function (id) { S.cat = id; },
   add: function (pid) {
     var c, it;
@@ -717,7 +785,7 @@ var A = {
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     toast('catalogue.json v' + r.cat.version + ' téléchargé' + (r.n ? ' (' + r.n + ' modification' + (r.n > 1 ? 's' : '') + ' incluse' + (r.n > 1 ? 's' : '') + ')' : ', sans modification'));
   },
-  openGh: function () { S.modal = 'ghcfg'; S.ghPass = ''; S.ghMsg = null; S.ghPending = null; S.ghBack = null; },
+  openGh: function () { S.menu = false; S.modal = 'ghcfg'; S.ghPass = ''; S.ghMsg = null; S.ghPending = null; S.ghBack = null; },
   ghUnlock: function () { ghUnlock(); },
   ghAsk: function (d) { S.ghPending = d; S.ghBack = S.modal; S.modal = 'ghcfg'; S.ghPass = ''; S.ghMsg = { ok: null, text: 'Pour envoyer les ventes du ' + d.split('-').reverse().join('/') + ', déverrouillez d\u2019abord l\u2019envoi sur cette tablette.' }; },
   ghTest: function () { S.ghMsg = { ok: null, text: 'Test en cours…' }; ghTest(); },
@@ -745,7 +813,7 @@ var ICON_SUN = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stro
 var THEME_KEY = STORE_KEY + '-theme';
 function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
 function applyTheme(t) { document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light'); }
-try { applyTheme(localStorage.getItem(THEME_KEY)); } catch (e) { applyTheme('light'); }
+try { applyTheme(localStorage.getItem(THEME_KEY) || 'dark'); } catch (e) { applyTheme('dark'); } // sombre par défaut
 var ICON_PEN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
 var ICON_DOTS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
 
@@ -762,6 +830,7 @@ function vHome() {
         '<div style="font-size:18px;font-weight:700">' + esc(p.nom) + '</div>'
       : '<button class="btn btn-primary btn-big" data-a="goSetup">Configurer la tablette</button>' +
         '<div class="sub">Première utilisation : assignez cette tablette à son point de vente.</div>') +
+    (CATALOGUE ? vAutoBar() : '') +
     (S.usedPct >= 80 ? vStorageBar() : '') +
     '<div style="display:flex;flex-direction:column;align-items:center;gap:2px">' +
       '<div style="font-size:14px;color:var(--faint)">' + catalogueLabel(CATALOGUE) + '</div>' +
@@ -903,12 +972,10 @@ function vMenu() {
   function tile(a, icon, label, sub, extra) {
     return '<button class="mtile" data-a="' + a + '"' + (extra || '') + '>' + icon + '<span class="mt-l">' + label + '</span>' + (sub ? '<span class="mt-s">' + sub + '</span>' : '') + '</button>';
   }
-  var ventes = tile('download', MI.down, 'Exporter les ventes du jour', 'Fichier à garder ou partager') +
-    tile('showDays', MI.cal, 'Ventes des jours précédents', 'Télécharger, envoyer, effacer') +
-    (ghReady() ? tile('ghSend', MI.up, S.ghBusy ? 'Envoi en cours…' : 'Envoyer sur GitHub', 'Ventes du jour', S.ghBusy ? ' disabled' : '') : '');
-  var catalogue = tile('openAddCat', MI.plus, 'Ajouter un article', 'Au catalogue de cet appareil') +
-    tile('showManage', MI.sliders, 'Gérer le catalogue', 'Activer, désactiver, prix') +
-    tile('checkCatMenu', MI.refresh, S.catLoading ? 'Vérification…' : 'Vérifier le catalogue', S.siteUpdate ? 'Mise à jour disponible' : 'Installé : v' + CATALOGUE.version, S.siteUpdate ? ' style="border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)"' : '');
+  var ventes = (ghConfigured() ? (ghReady() ? tile('ghSend', MI.up, S.ghBusy ? 'Envoi en cours…' : 'Envoyer maintenant', 'Sur GitHub · ' + (autoStatus() || {}).court, S.ghBusy ? ' disabled' : '')
+      : tile('openGh', MI.up, 'Envoyer maintenant', 'Verrouillé : toucher pour déverrouiller')) : '') +
+    tile('showDays', MI.cal, 'Ventes des jours précédents', 'Télécharger, envoyer, effacer');
+  var catalogue = tile('checkCatMenu', MI.refresh, S.catLoading ? 'Vérification…' : 'Vérifier le catalogue', S.siteUpdate ? 'Mise à jour disponible' : 'Installé : v' + CATALOGUE.version, S.siteUpdate ? ' style="border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)"' : '');
   return '<div class="menu-back" data-a="toggleMenu"></div><div class="menu tiles" role="menu">' +
     '<div class="mgroup">Ventes</div><div class="mgrid">' + ventes + '</div>' +
     '<div class="mgroup">Catalogue</div><div class="mgrid">' + catalogue + '</div>' +
@@ -920,7 +987,7 @@ function vPosPhone(d, p) {
     '<button class="iconbtn" data-a="toggleTheme" aria-label="' + (isDark() ? 'Mode clair' : 'Mode sombre') + '">' + (isDark() ? ICON_SUN : ICON_MOON) + '</button>' +
     '<button class="iconbtn" data-a="toggleMenu" aria-label="Menu">' + ICON_DOTS + '</button></div>' +
     '<div class="subbar"><div class="seg"><button class="' + (S.tab === 'caisse' ? 'on' : '') + '" data-a="tab" data-v="caisse">Caisse</button><button class="' + (S.tab === 'hist' ? 'on' : '') + '" data-a="tab" data-v="hist">Historique</button></div>' +
-    '<div class="place">' + ICON_PIN + '<span>' + esc(p ? p.nom : '') + '<br>' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + '</span></div></div>' +
+    '<div class="place">' + ICON_PIN + '<span>' + esc(p ? p.nom : '') + '<br>' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + vAutoMini('<br>') + '</span></div></div>' +
     vStorageBar() + (S.tab === 'caisse' ? vCaisse() : S.tab === 'gestion' ? vManage() : vHist()) + '</div>' +
     vMenu();
 }
@@ -930,7 +997,7 @@ function vPos() {
   if (PHONE) return vPosPhone(d, p);
   return '<div class="full"><div class="header"><img src="' + LOGO_TEXT + '" alt="Chlorophylle Night">' +
     '<div class="seg"><button class="' + (S.tab === 'caisse' ? 'on' : '') + '" data-a="tab" data-v="caisse">Caisse</button><button class="' + (S.tab === 'hist' ? 'on' : '') + '" data-a="tab" data-v="hist">Historique</button></div>' +
-    '<div style="flex:1"></div><div class="place">' + ICON_PIN + '<span>' + esc(p ? p.nom : '') + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + '</span></div>' +
+    '<div style="flex:1"></div><div class="place">' + ICON_PIN + '<span>' + esc(p ? p.nom : '') + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + vAutoMini('<br>') + '</span></div>' +
     '<button class="iconbtn" data-a="toggleTheme" aria-label="' + (isDark() ? 'Mode clair' : 'Mode sombre') + '">' + (isDark() ? ICON_SUN : ICON_MOON) + '</button>' + '<button class="iconbtn" data-a="toggleMenu" aria-label="Menu">' + ICON_DOTS + '</button></div>' +
     vStorageBar() + (S.tab === 'caisse' ? vCaisse() : S.tab === 'gestion' ? vManage() : vHist()) + '</div>' +
     vMenu();
@@ -1251,6 +1318,7 @@ function loadSiteCatalogue(manual) {
 }
 render();
 loadSiteCatalogue(false);
+autoSchedule(5000); // envoi automatique au démarrage
 // Stockage protégé : Chrome n'efface pas ces données de lui-même
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
 // Fonctionnement hors ligne
