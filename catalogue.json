@@ -1,8 +1,8 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 18,
-  "date": "2026-10-17",
+  "version": 19,
+  "date": "2026-12-03",
   "pointsDeVente": [
     {
       "id": "pdv1",
@@ -200,6 +200,13 @@
           "libelle": "Vin rosé (bouteille)",
           "prix": 24,
           "ordre": 6,
+          "actif": true
+        },
+        {
+          "id": "vins-1",
+          "libelle": "Ticket sapin",
+          "prix": 0,
+          "ordre": 7,
           "actif": true
         }
       ]
