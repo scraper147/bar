@@ -413,17 +413,24 @@ function normalizeCatalogue(c) {
   /* v20 : offres créées dans l'Admin (Bar › Offres) ; une offre invalide est ignorée, sans bloquer le catalogue */
   var catIds = {}; cats.forEach(function (k) { catIds[k.id] = 1; });
   var reD = /^\d{4}-\d{2}-\d{2}$/, reH = /^([01]\d|2[0-3]):[0-5]\d$/;
+  var TG = new Map();
   var offres = (Array.isArray(c.offres) ? c.offres : []).filter(function (o) {
     if (!o || o.actif === false || !o.id || !o.remise) return false;
-    if (!(o.produitId ? ids[o.produitId] : o.categorieId ? catIds[o.categorieId] : false)) return false;
+    /* cible (Admin v63) : produitId, categorieId, produitIds[] et/ou categorieIds[], ou tousArticles ; ids inconnus ou masqués ignorés */
+    var pl = [].concat(o.produitId ? [o.produitId] : [], Array.isArray(o.produitIds) ? o.produitIds : []).map(String).filter(function (x) { return ids[x]; });
+    var cl = [].concat(o.categorieId ? [o.categorieId] : [], Array.isArray(o.categorieIds) ? o.categorieIds : []).map(String).filter(function (x) { return catIds[x]; });
+    TG.set(o, { p: pl, c: cl }); // sans modifier le catalogue brut (comparé tel quel au fichier en ligne)
+    if (o.tousArticles !== true && !pl.length && !cl.length) return false;
     var t = o.remise.type, v = Number(o.remise.valeur);
     var lotOk = t === 'lot' && Number(o.remise.achetes) >= 1 && Number(o.remise.offerts) >= 1 && Number(o.remise.achetes) % 1 === 0 && Number(o.remise.offerts) % 1 === 0;
     if (!(t === 'pourcent' && v > 0 && v <= 100) && !(t === 'euro' && v > 0) && !(t === 'prix' && v >= 0) && !lotOk) return false; // type inconnu : offre ignorée
     if ((o.dateDebut && !reD.test(o.dateDebut)) || (o.dateFin && !reD.test(o.dateFin)) || (o.heureDebut && !reH.test(o.heureDebut)) || (o.heureFin && !reH.test(o.heureFin))) return false;
     return true;
   }).map(function (o) {
-    return { id: String(o.id), libelle: String(o.libelle || 'Offre'), produitId: o.produitId ? String(o.produitId) : null, categorieId: o.produitId ? null : String(o.categorieId),
-      remise: o.remise.type === 'lot' ? { type: 'lot', achetes: Number(o.remise.achetes), offerts: Number(o.remise.offerts), memeArticle: !!(o.categorieId && !o.produitId && o.remise.memeArticle === true) }
+    var tg = TG.get(o), tous = o.tousArticles === true, unSeul = !tous && tg.p.length === 1 && !tg.c.length;
+    var pS = {}, cS = {}; tg.p.forEach(function (x) { pS[x] = 1; }); tg.c.forEach(function (x) { cS[x] = 1; });
+    return { id: String(o.id), libelle: String(o.libelle || 'Offre'), tous: tous, produits: pS, categories: cS,
+      remise: o.remise.type === 'lot' ? { type: 'lot', achetes: Number(o.remise.achetes), offerts: Number(o.remise.offerts), memeArticle: !unSeul && o.remise.memeArticle === true }
         : { type: o.remise.type, valeur: Number(o.remise.valeur) }, pointsDeVente: Array.isArray(o.pointsDeVente) ? o.pointsDeVente.map(String) : [],
       dateDebut: o.dateDebut || null, dateFin: o.dateFin || null, heureDebut: o.heureDebut || null, heureFin: o.heureFin || null };
   });
@@ -866,9 +873,10 @@ var A = {
 
 
 /* ---------- v20 : offres (créées dans l'Admin, publiées dans catalogue.json › offres) ----------
-   Une offre vise un article (produitId) ou une catégorie (categorieId), avec une remise en %, en € ou un prix fixe,
+   Une offre vise un ou plusieurs articles / catégories (produitId(s), categorieId(s)) ou tous les articles (tousArticles), avec une remise en %, en € ou un prix fixe,
    pour certains points de vente (vide = tous), entre deux dates de journée et dans une plage horaire (peut passer minuit).
    Si plusieurs offres s'appliquent, la caisse prend le prix le plus bas. Le prix est fixé au moment où l'article entre dans le panier. */
+function offerHits(o, pid, catId) { return !!pid && (o.tous || !!o.produits[pid] || (!!catId && !!o.categories[catId])); } // jamais l'article libre
 function hmNow() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 function offerLive(o) {
   var j = today(), h = hmNow();
@@ -890,7 +898,7 @@ function bestOffer(p, catId) {
   var best = null;
   CATALOGUE.offres.forEach(function (o) {
     if (o.remise.type === 'lot') return; // lot : calculé sur tout le panier (lotsPanier)
-    if (o.produitId ? o.produitId !== p.id : o.categorieId !== catId) return;
+    if (!offerHits(o, p.id, catId)) return;
     if (!offerLive(o)) return;
     var px = offerPrice(o, p.prix);
     if (px < p.prix - 0.001 && (!best || px < best.prix)) best = { prix: px, offre: o };
@@ -903,7 +911,7 @@ function bestOffer(p, catId) {
    lots = floor(n / (achetés + offerts)), on offre les pièces les moins chères. memeArticle : on compte article par article.
    Plusieurs offres lot sur les mêmes pièces : on garde d'abord celle qui donne la plus grande remise ; ses pièces ne comptent plus pour les autres. */
 function lotOffers() { return CATALOGUE && CATALOGUE.offres ? CATALOGUE.offres.filter(function (o) { return o.remise.type === 'lot' && offerLive(o); }) : []; }
-function lotFor(pid, catId) { var r = null; lotOffers().forEach(function (o) { if (!r && (o.produitId ? o.produitId === pid : o.categorieId === catId)) r = o; }); return r; }
+function lotFor(pid, catId) { var r = null; lotOffers().forEach(function (o) { if (!r && offerHits(o, pid, catId)) r = o; }); return r; }
 function lotsPanier() {
   var offres = lotOffers(); if (!offres.length || !S.cart.length) return [];
   var used = {}, res = [];
@@ -911,7 +919,7 @@ function lotsPanier() {
     var g = {};
     S.cart.forEach(function (l, i) {
       if (!l.produitId || used[i]) return;
-      if (o.produitId ? l.produitId !== o.produitId : catOf(l.produitId) !== o.categorieId) return;
+      if (!offerHits(o, l.produitId, catOf(l.produitId))) return;
       var k = o.remise.memeArticle ? l.produitId : '_';
       for (var q = 0; q < l.qty; q++) (g[k] = g[k] || []).push({ i: i, prix: l.price });
     });
