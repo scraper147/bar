@@ -79,6 +79,7 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .line .n{font-size:16px;font-weight:700}
 .line .u{font-size:13px;color:var(--muted)}
 .line .d{font-size:13px;font-weight:700;color:var(--amber)}
+.line:has(+ .lotline){border-bottom:none}.line.lotline{border-top:none;padding-top:0}.line.lotline .n{font-size:15px;font-weight:700;color:var(--green)}.line.lotline .t{color:var(--green)}
 .qty{display:flex;align-items:center;gap:6px}
 .qty button{width:40px;height:40px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);font-size:22px;font-weight:700}
 .qty span{width:26px;text-align:center;font-size:18px;font-weight:800}
@@ -416,12 +417,14 @@ function normalizeCatalogue(c) {
     if (!o || o.actif === false || !o.id || !o.remise) return false;
     if (!(o.produitId ? ids[o.produitId] : o.categorieId ? catIds[o.categorieId] : false)) return false;
     var t = o.remise.type, v = Number(o.remise.valeur);
-    if (!(t === 'pourcent' && v > 0 && v <= 100) && !(t === 'euro' && v > 0) && !(t === 'prix' && v >= 0)) return false;
+    var lotOk = t === 'lot' && Number(o.remise.achetes) >= 1 && Number(o.remise.offerts) >= 1 && Number(o.remise.achetes) % 1 === 0 && Number(o.remise.offerts) % 1 === 0;
+    if (!(t === 'pourcent' && v > 0 && v <= 100) && !(t === 'euro' && v > 0) && !(t === 'prix' && v >= 0) && !lotOk) return false; // type inconnu : offre ignorée
     if ((o.dateDebut && !reD.test(o.dateDebut)) || (o.dateFin && !reD.test(o.dateFin)) || (o.heureDebut && !reH.test(o.heureDebut)) || (o.heureFin && !reH.test(o.heureFin))) return false;
     return true;
   }).map(function (o) {
     return { id: String(o.id), libelle: String(o.libelle || 'Offre'), produitId: o.produitId ? String(o.produitId) : null, categorieId: o.produitId ? null : String(o.categorieId),
-      remise: { type: o.remise.type, valeur: Number(o.remise.valeur) }, pointsDeVente: Array.isArray(o.pointsDeVente) ? o.pointsDeVente.map(String) : [],
+      remise: o.remise.type === 'lot' ? { type: 'lot', achetes: Number(o.remise.achetes), offerts: Number(o.remise.offerts), memeArticle: !!(o.categorieId && !o.produitId && o.remise.memeArticle === true) }
+        : { type: o.remise.type, valeur: Number(o.remise.valeur) }, pointsDeVente: Array.isArray(o.pointsDeVente) ? o.pointsDeVente.map(String) : [],
       dateDebut: o.dateDebut || null, dateFin: o.dateFin || null, heureDebut: o.heureDebut || null, heureFin: o.heureFin || null };
   });
   return applyPrices(withLocal({ version: Number(c.version) || 0, date: String(c.date || ''), exemple: !!c.exemple, pointsDeVente: pdv, categories: cats, raccourci: raccourci, gestionCaisse: gestionCaisse, offres: offres }));
@@ -485,7 +488,7 @@ function persist(noSync) {
 
 function lineTotal(l) { return l.price * l.qty; }
 function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTotal(l); }, 0); }
-function total() { return up5(subtotal()); }
+function total() { return up5(Math.max(0, subtotal() - (typeof lotRemise === 'function' ? lotRemise() : 0))); }
 /* v20 : journée de vente de 6 h à 6 h (une soirée = un seul fichier, à la date de la soirée) */
 var DEBUT_JOURNEE = 6;
 function today() { return isoDate(new Date(Date.now() - DEBUT_JOURNEE * 3600000)); }
@@ -805,10 +808,23 @@ var A = {
       id: p.id + '-' + today().replace(/-/g, '') + '-' + ('000' + n).slice(-4),
       horodatage: isoLocal(d),
       pointDeVente: { id: p.id, nom: p.nom },
-      lignes: S.cart.map(function (l) { var o = { produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: l.qty, remise: null, total: r2(lineTotal(l)) };
-        if (l.offre) { o.prixNormal = r2(l.offre.prixNormal); o.offre = { id: l.offre.id, libelle: l.offre.libelle, remise: l.offre.remise }; o.remiseOffre = r2((l.offre.prixNormal - l.price) * l.qty); }
-        return o; }),
-      sousTotal: r2(up5(subtotal())), remiseTicket: null, total: r2(t), paiement: pay
+      lignes: (function () {
+        var LOTS = lotsLignes(), out = [];
+        S.cart.forEach(function (l, i) {
+          var free = LOTS.filter(function (x) { return x.i === i; }), nf = free.reduce(function (a, x) { return a + x.qty; }, 0), q = l.qty - nf;
+          if (q > 0) {
+            var o = { produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: q, remise: null, total: r2(l.price * q) };
+            if (l.offre) { o.prixNormal = r2(l.offre.prixNormal); o.offre = { id: l.offre.id, libelle: l.offre.libelle, remise: l.offre.remise }; o.remiseOffre = r2((l.offre.prixNormal - l.price) * q); }
+            out.push(o);
+          }
+          free.forEach(function (x) { // pièces offertes par une offre « lot » : ligne séparée à 0 €
+            out.push({ produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: false, prixUnitaire: 0, quantite: x.qty, remise: null, total: 0,
+              prixNormal: r2(x.prix), offre: { id: x.offre.id, libelle: x.offre.libelle, remise: x.offre.remise }, remiseOffre: r2(x.prix * x.qty) });
+          });
+        });
+        return out;
+      })(),
+      sousTotal: r2(t), remiseTicket: null, total: r2(t), paiement: pay
     });
     var vn = list[list.length - 1], ro = r2(vn.lignes.reduce(function (a, l) { return a + (l.remiseOffre || 0); }, 0)); if (ro > 0) vn.remiseOffres = ro;
     S.cart = []; S.modal = null; S.cartOpen = false;
@@ -873,6 +889,7 @@ function bestOffer(p, catId) {
   if (!CATALOGUE || !CATALOGUE.offres || !CATALOGUE.offres.length) return null;
   var best = null;
   CATALOGUE.offres.forEach(function (o) {
+    if (o.remise.type === 'lot') return; // lot : calculé sur tout le panier (lotsPanier)
     if (o.produitId ? o.produitId !== p.id : o.categorieId !== catId) return;
     if (!offerLive(o)) return;
     var px = offerPrice(o, p.prix);
@@ -880,8 +897,60 @@ function bestOffer(p, catId) {
   });
   return best;
 }
+
+/* ---------- v20 : offres « X achetés, Y offerts » (remise.type = 'lot') ----------
+   Recalculées à chaque affichage sur tout le panier : par offre active, pièces visées (une par unité, au prix de la ligne),
+   lots = floor(n / (achetés + offerts)), on offre les pièces les moins chères. memeArticle : on compte article par article.
+   Plusieurs offres lot sur les mêmes pièces : on garde d'abord celle qui donne la plus grande remise ; ses pièces ne comptent plus pour les autres. */
+function lotOffers() { return CATALOGUE && CATALOGUE.offres ? CATALOGUE.offres.filter(function (o) { return o.remise.type === 'lot' && offerLive(o); }) : []; }
+function lotFor(pid, catId) { var r = null; lotOffers().forEach(function (o) { if (!r && (o.produitId ? o.produitId === pid : o.categorieId === catId)) r = o; }); return r; }
+function lotsPanier() {
+  var offres = lotOffers(); if (!offres.length || !S.cart.length) return [];
+  var used = {}, res = [];
+  function units(o) { // { clé de groupe: [ {i, prix} ] }
+    var g = {};
+    S.cart.forEach(function (l, i) {
+      if (!l.produitId || used[i]) return;
+      if (o.produitId ? l.produitId !== o.produitId : catOf(l.produitId) !== o.categorieId) return;
+      var k = o.remise.memeArticle ? l.produitId : '_';
+      for (var q = 0; q < l.qty; q++) (g[k] = g[k] || []).push({ i: i, prix: l.price });
+    });
+    return g;
+  }
+  function calc(o) {
+    var g = units(o), libres = [], rem = 0, lignes = {};
+    Object.keys(g).forEach(function (k) {
+      var u = g[k].slice().sort(function (a, b) { return a.prix - b.prix; }), n = u.length;
+      var gratuits = Math.floor(n / (o.remise.achetes + o.remise.offerts)) * o.remise.offerts;
+      u.slice(0, gratuits).forEach(function (x) { libres.push(x); rem += x.prix; });
+      u.forEach(function (x) { lignes[x.i] = 1; });
+    });
+    return { offre: o, libres: libres, remise: r2(rem), lignes: lignes };
+  }
+  var restantes = offres.slice();
+  while (restantes.length) {
+    var best = null, bi = -1;
+    restantes.forEach(function (o, k) { var c = calc(o); if (c.remise > 0.001 && (!best || c.remise > best.remise)) { best = c; bi = k; } });
+    if (!best) break;
+    res.push(best); Object.keys(best.lignes).forEach(function (i) { used[i] = 1; });
+    restantes.splice(bi, 1);
+  }
+  return res;
+}
+/* pièces offertes par ligne du panier : [{ i, qty, prix, offre }] */
+function lotsLignes() {
+  var out = [];
+  lotsPanier().forEach(function (r) {
+    var parI = {};
+    r.libres.forEach(function (x) { var k = x.i + '|' + x.prix; (parI[k] = parI[k] || { i: x.i, qty: 0, prix: x.prix, offre: r.offre }).qty++; });
+    Object.keys(parI).forEach(function (k) { out.push(parI[k]); });
+  });
+  return out;
+}
+function lotRemise() { return r2(lotsLignes().reduce(function (a, x) { return a + x.prix * x.qty; }, 0)); }
+
 function catOf(pid) { var r = null; CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === pid) r = k.id; }); }); return r; }
-function remiseTxt(o) { var v = o.remise.valeur; return o.remise.type === 'pourcent' ? (v === 100 ? 'offert' : '−' + String(v).replace('.', ',') + ' %') : o.remise.type === 'euro' ? '−' + money(v) : 'prix ' + money(v); }
+function remiseTxt(o) { if (o.remise.type === 'lot') return o.remise.achetes + ' + ' + o.remise.offerts + ' offert' + (o.remise.offerts > 1 ? 's' : ''); var v = o.remise.valeur; return o.remise.type === 'pourcent' ? (v === 100 ? 'offert' : '−' + String(v).replace('.', ',') + ' %') : o.remise.type === 'euro' ? '−' + money(v) : 'prix ' + money(v); }
 function priceHtml(p, catId) {
   var b = bestOffer(p, catId);
   return b ? '<span class="p"><s>' + money(p.prix) + '</s> ' + money(b.prix) + '</span>' : '<span class="p">' + money(p.prix) + '</span>';
@@ -1017,8 +1086,8 @@ function vCaisse() {
     (PHONE ? '' : scBtn) + '</div>' + (PHONE && scBtn ? '<div class="scrow">' + scBtn + '</div>' : '') + '<div class="products">' +
     (CATS.length ? '' : '<div class="emptycat">Aucun article actif. Réactivez-en dans <strong>⋮ → Gérer le catalogue</strong>.</div>') +
     cat.produits.map(function (p) {
-      var b = bestOffer(p, cat.id);
-      return '<button class="prod' + (b ? ' of' : '') + '" data-a="add" data-v="' + p.id + '"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="m">' + esc(p.libelle) + '</span>' + (b ? '<span class="ofb">' + esc(b.offre.libelle) + '</span>' : '<span class="s">' + esc(cat.nom) + '</span>') + '</div>' + priceHtml(p, cat.id) + '</button>';
+      var b = bestOffer(p, cat.id), lo = lotFor(p.id, cat.id), lab = b ? b.offre.libelle : lo ? lo.libelle : '';
+      return '<button class="prod' + (lab ? ' of' : '') + '" data-a="add" data-v="' + p.id + '"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="m">' + esc(p.libelle) + '</span>' + (lab ? '<span class="ofb">' + esc(lab) + '</span>' : '<span class="s">' + esc(cat.nom) + '</span>') + '</div>' + priceHtml(p, cat.id) + '</button>';
     }).join('') + '</div></div>';
 
   if (PHONE && S.cart.length && !S.cartOpen) {
@@ -1027,11 +1096,15 @@ function vCaisse() {
   }
   html += '<div class="cart' + (S.cartOpen ? ' open' : '') + '"><div class="cart-h">' + (PHONE ? '<button class="back" data-a="closeCart">← Produits</button>' : '') + '<h2>Panier</h2>' + (S.cart.length ? '<button class="small btn-danger" data-a="clear">Vider</button>' : '') + '</div><div class="lines">';
   if (!S.cart.length) html += '<div class="empty">Touchez un produit pour l\'ajouter</div>';
+  var LOTS = lotsLignes();
   S.cart.forEach(function (l, i) {
     html += '<div class="line"><div class="info"><span class="n">' + esc(l.name) + '</span><span class="u">' + (l.offre ? '<s>' + money(l.offre.prixNormal) + '</s> ' : '') + money(l.price) + ' / pièce</span>' +
       (l.offre ? '<span class="d">' + esc(l.offre.libelle) + ' · ' + esc(remiseTxt(l.offre)) + '</span>' : '') + '</div>' +
       '<div class="qty"><button data-a="dec" data-v="' + i + '" aria-label="Retirer un">−</button><span>' + l.qty + '</span><button data-a="inc" data-v="' + i + '" aria-label="Ajouter un">+</button></div>' +
       '<span class="t">' + money(lineTotal(l)) + '</span></div>';
+    LOTS.filter(function (x) { return x.i === i; }).forEach(function (x) {
+      html += '<div class="line lotline"><div class="info"><span class="n">' + x.qty + ' × ' + esc(l.name) + ' — offert</span><span class="d">' + esc(x.offre.libelle) + ' · ' + esc(remiseTxt(x.offre)) + '</span></div><span class="t">−' + money(x.prix * x.qty) + '</span></div>';
+    });
   });
   html += '</div><div class="cart-f">' +
     '<div class="row"><span style="font-size:22px;font-weight:800">TOTAL</span><span class="total">' + money(total()) + '</span></div>' +
@@ -1056,7 +1129,7 @@ function vHist() {
     (nAnn ? '<span class="sub">' + nAnn + ' vente' + (nAnn > 1 ? 's' : '') + ' annulée' + (nAnn > 1 ? 's' : '') + ', non comptée' + (nAnn > 1 ? 's' : '') + '</span>' : '') + '</div>';
   html += '<div class="table">';
   all.slice().reverse().forEach(function (v) {
-    var lines = v.lignes.map(function (l) { return l.quantite + ' × ' + esc(l.libelle) + (l.remise ? ' (' + discText(fromJsonDisc(l.remise)) + ')' : ''); });
+    var lines = v.lignes.map(function (l) { return l.quantite + ' × ' + esc(l.libelle) + (l.offre && l.offre.remise && l.offre.remise.type === 'lot' ? ' — offert (' + esc(l.offre.libelle) + ')' : l.offre ? ' (' + esc(l.offre.libelle) + ')' : '') + (l.remise ? ' (' + discText(fromJsonDisc(l.remise)) + ')' : ''); });
     if (v.remiseTicket) lines.push('Remise ticket ' + discText(fromJsonDisc(v.remiseTicket)));
     var p = v.paiement, pay = p.mode === 'cash' ? 'Cash' : p.mode === 'bancontact' ? 'Bancontact' : 'Mixte · cash ' + money(p.cash) + ' + Bancontact ' + money(p.bancontact);
     var an = v.annulation;
