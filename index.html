@@ -49,11 +49,17 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .cat{height:48px;padding:0 22px;border:2px solid var(--line);border-radius:12px;background:var(--surface);font-size:17px;font-weight:700}
 .cat.on{border-color:var(--green);background:var(--green);color:var(--on-green);font-weight:800}
 .free{height:48px;padding:0 20px;border:2px dashed var(--accent);border-radius:12px;background:var(--surface);color:var(--green);font-size:17px;font-weight:800;margin-left:auto}
-.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;align-content:start}
-.prod{height:120px;border:1px solid var(--line);border-radius:14px;background:var(--surface);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:14px 16px;text-align:left}
-.prod .m{font-size:19px;font-weight:800;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.free.shortcut{display:flex;align-items:center;gap:10px;max-width:100%;border-style:solid}
+.free.shortcut .sl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.free.shortcut .sp{font-weight:700;color:var(--muted);flex-shrink:0}
+.free.shortcut:active{background:var(--tint)}
+.scrow{flex-shrink:0;display:flex}
+.phone .scrow .free.shortcut{flex:1;justify-content:center}
+.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:11px;align-content:start}
+.prod{height:96px;border:1px solid var(--line);border-radius:12px;background:var(--surface);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:11px 13px;text-align:left}
+.prod .m{font-size:16px;font-weight:800;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .prod .s{font-size:14px;color:var(--muted)}
-.prod .p{font-size:19px;font-weight:800;color:var(--green)}
+.prod .p{font-size:16px;font-weight:800;color:var(--green)}
 .cart{width:380px;flex-shrink:0;display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line)}
 .cart-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
 .cart-h h2{margin:0;font-size:22px;font-weight:800}
@@ -120,11 +126,11 @@ pre.json{flex:1;margin:0;overflow:auto;background:#151B12;color:#E4EBDC;border-r
 .phone .cats::-webkit-scrollbar{display:none}
 .phone .cat{flex-shrink:0;height:42px;padding:0 16px;font-size:15px}
 .phone .free{flex-shrink:0;height:42px;padding:0 14px;font-size:15px;margin-left:0}
-.phone .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.phone .prod{height:100px;padding:12px}
-.phone .prod .m{font-size:16px}
+.phone .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.phone .prod{height:84px;padding:10px}
+.phone .prod .m{font-size:14px}
 .phone .prod .s{font-size:12px}
-.phone .prod .p{font-size:17px}
+.phone .prod .p{font-size:14px}
 .cartbar{position:absolute;left:12px;right:12px;bottom:12px;height:62px;border:none;border-radius:16px;background:var(--green);color:var(--on-green);display:flex;align-items:center;gap:12px;padding:0 18px;font-size:17px;font-weight:800;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .cartbar .n{background:var(--on-green);color:var(--green);min-width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:15px;padding:0 8px}
 .cartbar .tt{margin-left:auto;font-size:20px}
@@ -252,7 +258,7 @@ pre.json{flex:1;margin:0;overflow:auto;background:#151B12;color:#E4EBDC;border-r
 /* Tuiles : la catégorie est déjà dans l'onglet ; le nom peut tenir sur 3 lignes */
 .prod .s{display:none}
 .prod .m{-webkit-line-clamp:3}
-.phone .prod{height:104px}
+.phone .prod{height:84px}
 .phone .ghcfg .actions .btn{width:100%}
 
 /* La barre des catégories ne doit jamais rétrécir (sinon écrasée sur téléphone quand le catalogue est long) */
@@ -262,20 +268,21 @@ pre.json{flex:1;margin:0;overflow:auto;background:#151B12;color:#E4EBDC;border-r
 .phone .dayact .btn{flex:1 1 auto}
 /* Menu ⋮ en tuiles */
 .menu-back{position:absolute;inset:0;z-index:4}
-.menu.tiles{width:min(500px,94vw);padding:14px;gap:8px;max-height:calc(100% - 90px);overflow-y:auto}
-.menu.tiles .mgroup{font-size:13px;font-weight:800;color:var(--muted);padding:2px 4px 0}
-.menu.tiles .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
-.menu.tiles .mtile{height:auto;min-height:112px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:left;color:var(--text);font-size:16px}
-.menu.tiles .mtile svg{color:var(--green);flex-shrink:0;margin-bottom:2px}
+.menu.tiles{width:min(400px,94vw);padding:11px;gap:6px;max-height:calc(100% - 90px);overflow-y:auto}
+.menu.tiles .mgroup{font-size:12px;font-weight:800;color:var(--muted);padding:2px 4px 0}
+.menu.tiles .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.menu.tiles .mtile{height:auto;min-height:90px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:5px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;color:var(--text);font-size:14px}
+.menu.tiles .mtile svg{color:var(--green);flex-shrink:0;margin-bottom:1px;width:21px;height:21px}
 .menu.tiles .mtile:active,.menu.tiles .mhome:active{background:var(--tint)}
 .menu.tiles .mtile[disabled]{opacity:.6}
 .menu.tiles .mt-l{font-weight:800;line-height:1.2}
-.menu.tiles .mt-s{font-size:13px;font-weight:600;color:var(--muted);line-height:1.25}
-.menu.tiles .mhome{height:56px;display:flex;align-items:center;gap:10px;padding:0 14px;margin-top:4px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:16px;font-weight:800;color:var(--text)}
+.menu.tiles .mt-s{font-size:12px;font-weight:600;color:var(--muted);line-height:1.25}
+.menu.tiles .mhome{height:45px;display:flex;align-items:center;gap:8px;padding:0 11px;margin-top:3px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-size:14px;font-weight:800;color:var(--text)}
 .menu.tiles .mhome .mt-s{margin-left:auto}
+.menu.tiles .mhome svg{width:18px;height:18px}
 .phone .menu.tiles{top:60px;left:8px;right:8px;width:auto}
 .phone .menu.tiles .mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.phone .menu.tiles .mtile{min-height:104px;padding:12px}
+.phone .menu.tiles .mtile{min-height:83px;padding:10px}
 .phone .menu.tiles .mhome .mt-s{display:none}
 .autobar{border:1px solid var(--line2);background:var(--surface);border-radius:12px;padding:10px 16px;font-size:15px;font-weight:700;max-width:min(560px,92%);text-align:center}
 </style>
@@ -389,7 +396,9 @@ function normalizeCatalogue(c) {
   }).filter(function (k) { return k.produits.length; });
   if (!pdv.length) throw new Error('Aucun point de vente actif.');
   if (!cats.length) throw new Error('Aucun produit actif.');
-  return applyPrices(withLocal({ version: Number(c.version) || 0, date: String(c.date || ''), exemple: !!c.exemple, pointsDeVente: pdv, categories: cats }));
+  /* v20 : raccourci choisi dans l'Admin (Bar › Paramètres) ; ignoré s'il est désactivé ou si l'article n'est pas visible */
+  var ra = c.parametres && c.parametres.raccourciArticle, raccourci = ra && ra.actif === true && ids[ra.produitId] ? String(ra.produitId) : null;
+  return applyPrices(withLocal({ version: Number(c.version) || 0, date: String(c.date || ''), exemple: !!c.exemple, pointsDeVente: pdv, categories: cats, raccourci: raccourci }));
 }
 var CATALOGUE;
 try { CATALOGUE = normalizeCatalogue(JSON.parse(localStorage.getItem(CAT_KEY))); } catch (e) { CATALOGUE = null; }
@@ -406,9 +415,7 @@ function money(n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', '
 function num(v) { var x = parseFloat(String(v || '').replace(',', '.')); return isNaN(x) ? 0 : x; }
 function r2(n) { return Math.round(n * 100) / 100; }
 function up5(x) { var c = Math.round(x * 100); return Math.max(0, Math.ceil(c / 5) * 5) / 100; }
-function applyDisc(base, d) { if (!d || !d.val) return base; var r = d.type === '%' ? base * (1 - d.val / 100) : base - d.val; return up5(Math.max(0, r)); }
 function discText(d) { return d.type === '%' ? '−' + String(d.val).replace('.', ',') + ' %' : '−' + money(d.val); }
-function jsonDisc(d) { return d ? { type: d.type === '%' ? 'pourcentage' : 'montant', valeur: d.val } : null; }
 function fromJsonDisc(d) { return d ? { type: d.type === 'pourcentage' ? '%' : '€', val: d.valeur } : null; }
 function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function isoLocal(d) { var o = -d.getTimezoneOffset(), sg = o >= 0 ? '+' : '-'; o = Math.abs(o); return isoDate(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + sg + pad(Math.floor(o / 60)) + ':' + pad(o % 60); }
@@ -419,8 +426,8 @@ function findPlace(id) { if (!CATALOGUE) return null; return CATALOGUE.pointsDeV
 /* ---------- État ---------- */
 var S = {
   screen: 'home', tab: 'caisse', menu: false, placeId: null, pending: null, openedDate: null,
-  cat: CATALOGUE ? CATALOGUE.categories[0].id : null, cart: [], ticketDisc: null, modal: null,
-  discTarget: null, discType: '%', discVal: '', freeLabel: '', freePrice: '',
+  cat: CATALOGUE ? CATALOGUE.categories[0].id : null, cart: [], modal: null,
+  freeLabel: '', freePrice: '',
   payMode: 'cash', received: '', mix: '', days: {}, toast: '', exported: {}, usedPct: 0, confirmDel: null, cartOpen: false
 };
 // Mémoire locale (simule le fichier de la tablette)
@@ -449,9 +456,9 @@ function persist(noSync) {
   } catch (e) { S.modal = 'storage'; S.menu = false; refreshUsage(); return false; }
 }
 
-function lineTotal(l) { return applyDisc(l.price * l.qty, l.disc); }
+function lineTotal(l) { return l.price * l.qty; }
 function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTotal(l); }, 0); }
-function total() { return applyDisc(up5(subtotal()), S.ticketDisc); }
+function total() { return up5(subtotal()); }
 function today() { return isoDate(new Date()); }
 function validSales(list) { return (list || []).filter(function (v) { return !v.annulation; }); }
 function salesOf(date) { return S.days[date || today()] || []; }
@@ -656,19 +663,10 @@ var A = {
     else S.cart.push({ produitId: pid, categorie: c.nom, name: c.prefixe ? c.nom + ' ' + it.libelle : it.libelle, price: it.prix, qty: 1, disc: null });
   },
   inc: function (i) { S.cart[+i].qty++; },
-  dec: function (i) { i = +i; if (--S.cart[i].qty <= 0) S.cart.splice(i, 1); if (!S.cart.length) S.ticketDisc = null; },
-  clear: function () { S.cart = []; S.ticketDisc = null; },
-  openFree: function () { S.modal = 'free'; S.freeLabel = ''; S.freePrice = ''; },
+  dec: function (i) { i = +i; if (--S.cart[i].qty <= 0) S.cart.splice(i, 1); },
+  clear: function () { S.cart = []; },
+  openFree: function () { S.menu = false; S.tab = 'caisse'; S.modal = 'free'; S.freeLabel = ''; S.freePrice = ''; },
   addFree: function () { S.cart.push({ produitId: null, categorie: 'Article libre', name: S.freeLabel.trim(), price: num(S.freePrice), qty: 1, disc: null }); S.modal = null; },
-  lineDisc: function (i) { var l = S.cart[+i]; S.modal = 'disc'; S.discTarget = +i; S.discType = l.disc ? l.disc.type : '%'; S.discVal = l.disc ? String(l.disc.val).replace('.', ',') : ''; },
-  ticketDisc: function () { S.modal = 'disc'; S.discTarget = 'ticket'; S.discType = S.ticketDisc ? S.ticketDisc.type : '%'; S.discVal = S.ticketDisc ? String(S.ticketDisc.val).replace('.', ',') : ''; },
-  discType: function (t) { S.discType = t; },
-  applyDisc: function () {
-    var v = num(S.discVal), d = v > 0 ? { type: S.discType, val: v } : null;
-    if (S.discTarget === 'ticket') S.ticketDisc = d; else S.cart[S.discTarget].disc = d;
-    S.modal = null;
-  },
-  removeDisc: function () { if (S.discTarget === 'ticket') S.ticketDisc = null; else S.cart[S.discTarget].disc = null; S.modal = null; },
   close: function () { S.modal = S.modal === 'ghcfg' && S.ghBack ? S.ghBack : null; S.ghBack = null; S.ghPending = null; S.storageMsg = ''; },
   checkCatalogue: function () { loadSiteCatalogue(true); },
   checkCatMenu: function () { S.menu = false; if (!S.catLoading) loadSiteCatalogue(true); },
@@ -676,7 +674,7 @@ var A = {
     var im = S.importing;
     try { localStorage.setItem(CAT_KEY, JSON.stringify(im.raw)); } catch (e) {}
     CATALOGUE = im.cat;
-    S.cat = CATALOGUE.categories[0].id; S.cart = []; S.ticketDisc = null; S.modal = null; S.importing = null; S.siteUpdate = null;
+    S.cat = CATALOGUE.categories[0].id; S.cart = []; S.modal = null; S.importing = null; S.siteUpdate = null;
     if (S.placeId && !findPlace(S.placeId)) { S.placeId = null; S.pending = null; persist(); }
     if (S.pending && !findPlace(S.pending)) S.pending = null;
     toast(catalogueLabel(CATALOGUE) + ' installé');
@@ -760,10 +758,10 @@ var A = {
       id: p.id + '-' + today().replace(/-/g, '') + '-' + ('000' + n).slice(-4),
       horodatage: isoLocal(d),
       pointDeVente: { id: p.id, nom: p.nom },
-      lignes: S.cart.map(function (l) { return { produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: l.qty, remise: jsonDisc(l.disc), total: r2(lineTotal(l)) }; }),
-      sousTotal: r2(up5(subtotal())), remiseTicket: jsonDisc(S.ticketDisc), total: r2(t), paiement: pay
+      lignes: S.cart.map(function (l) { return { produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: l.qty, remise: null, total: r2(lineTotal(l)) }; }),
+      sousTotal: r2(up5(subtotal())), remiseTicket: null, total: r2(t), paiement: pay
     });
-    S.cart = []; S.ticketDisc = null; S.modal = null; S.cartOpen = false;
+    S.cart = []; S.modal = null; S.cartOpen = false;
     if (persist()) toast(msg); else S.storageMsg = msg.replace('Vente enregistrée', 'Vente NON enregistrée dans l\u2019appareil');
   },
   showJson: function () { S.menu = false; S.modal = 'json'; },
@@ -892,18 +890,25 @@ function vImport() {
       '<strong style="font-size:18px">' + esc(catalogueLabel(c)) + '</strong>' +
       '<span class="sub">' + c.categories.map(function (k) { return esc(k.nom) + ' (' + k.produits.length + ')'; }).join(' · ') + '</span>' +
       '<span class="sub">Points de vente : ' + c.pointsDeVente.map(function (p) { return esc(p.nom); }).join(', ') + '</span>' +
+      '<span class="sub">Raccourci : ' + (function () { var r = null; if (c.raccourci) c.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === c.raccourci) r = p; }); }); return r ? esc(r.libelle) : 'aucun'; })() + '</span>' +
     '</div>' +
     warns.map(function (w) { return '<div style="padding:10px 14px;border-radius:10px;background:var(--warn-bg);color:var(--warn-text);font-weight:700;font-size:15px">' + w + '</div>'; }).join('') +
     '<div class="sub">Les ventes déjà enregistrées ne changent pas : elles gardent le nom et le prix de chaque produit.</div>' +
     '<div class="actions"><button class="btn" data-a="close">Plus tard</button><button class="btn btn-primary" data-a="installCatalogue">Installer</button></div></div></div>';
 }
 
+function shortcutItem(CATS) {
+  var id = CATALOGUE && CATALOGUE.raccourci, r = null;
+  if (id) (CATS || visibleCats()).forEach(function (k) { k.produits.forEach(function (p) { if (p.id === id) r = p; }); });
+  return r;
+}
 function vCaisse() {
   var CATS = visibleCats();
   var cat = CATS.filter(function (c) { return c.id === S.cat; })[0] || CATS[0] || { nom: '', produits: [] };
+  var sc = shortcutItem(CATS), scBtn = sc ? '<button class="free shortcut" data-a="add" data-v="' + esc(sc.id) + '"><span class="sl">+ ' + esc(sc.libelle) + '</span><span class="sp">' + money(sc.prix) + '</span></button>' : '';
   var html = '<div class="body"><div class="catalog"><div class="cats">' +
     CATS.map(function (c) { return '<button class="cat' + (c.id === cat.id ? ' on' : '') + '" data-a="cat" data-v="' + c.id + '">' + esc(c.nom) + '</button>'; }).join('') +
-    '<button class="free" data-a="openFree">+ Article libre</button></div><div class="products">' +
+    (PHONE ? '' : scBtn) + '</div>' + (PHONE && scBtn ? '<div class="scrow">' + scBtn + '</div>' : '') + '<div class="products">' +
     (CATS.length ? '' : '<div class="emptycat">Aucun article actif. Réactivez-en dans <strong>⋮ → Gérer le catalogue</strong>.</div>') +
     cat.produits.map(function (p) {
       return '<button class="prod" data-a="add" data-v="' + p.id + '"><div style="display:flex;flex-direction:column;gap:2px"><span class="m">' + esc(p.libelle) + '</span><span class="s">' + esc(cat.nom) + '</span></div><span class="p">' + money(p.prix) + '</span></button>';
@@ -916,14 +921,11 @@ function vCaisse() {
   html += '<div class="cart' + (S.cartOpen ? ' open' : '') + '"><div class="cart-h">' + (PHONE ? '<button class="back" data-a="closeCart">← Produits</button>' : '') + '<h2>Panier</h2>' + (S.cart.length ? '<button class="small btn-danger" data-a="clear">Vider</button>' : '') + '</div><div class="lines">';
   if (!S.cart.length) html += '<div class="empty">Touchez un produit pour l\'ajouter</div>';
   S.cart.forEach(function (l, i) {
-    html += '<div class="line"><button class="info" data-a="lineDisc" data-v="' + i + '" aria-label="Remise sur cet article"><span class="n">' + esc(l.name) + '</span><span class="u">' + money(l.price) + ' / pièce</span>' +
-      (l.disc ? '<span class="d">Remise ' + discText(l.disc) + '</span>' : '') + '</button>' +
+    html += '<div class="line"><div class="info"><span class="n">' + esc(l.name) + '</span><span class="u">' + money(l.price) + ' / pièce</span></div>' +
       '<div class="qty"><button data-a="dec" data-v="' + i + '" aria-label="Retirer un">−</button><span>' + l.qty + '</span><button data-a="inc" data-v="' + i + '" aria-label="Ajouter un">+</button></div>' +
       '<span class="t">' + money(lineTotal(l)) + '</span></div>';
   });
   html += '</div><div class="cart-f">' +
-    '<div class="row" style="font-size:16px;color:var(--muted)"><span>Sous-total</span><span>' + money(up5(subtotal())) + '</span></div>' +
-    '<div class="row"><button class="small" data-a="ticketDisc"' + (S.cart.length ? '' : ' disabled') + '>Remise ticket</button><span style="font-weight:700;color:var(--amber)">' + (S.ticketDisc ? discText(S.ticketDisc) : '') + '</span></div>' +
     '<div class="row"><span style="font-size:22px;font-weight:800">TOTAL</span><span class="total">' + money(total()) + '</span></div>' +
     '<button class="pay" data-a="openPay"' + (S.cart.length ? '' : ' disabled') + '>Encaisser</button></div></div></div>';
   return html;
@@ -972,11 +974,13 @@ function vMenu() {
   function tile(a, icon, label, sub, extra) {
     return '<button class="mtile" data-a="' + a + '"' + (extra || '') + '>' + icon + '<span class="mt-l">' + label + '</span>' + (sub ? '<span class="mt-s">' + sub + '</span>' : '') + '</button>';
   }
+  var vente = tile('openFree', MI.plus, 'Article libre', 'Libellé et prix au choix');
   var ventes = (ghConfigured() ? (ghReady() ? tile('ghSend', MI.up, S.ghBusy ? 'Envoi en cours…' : 'Envoyer maintenant', 'Sur GitHub · ' + (autoStatus() || {}).court, S.ghBusy ? ' disabled' : '')
       : tile('openGh', MI.up, 'Envoyer maintenant', 'Verrouillé : toucher pour déverrouiller')) : '') +
     tile('showDays', MI.cal, 'Ventes des jours précédents', 'Télécharger, envoyer, effacer');
   var catalogue = tile('checkCatMenu', MI.refresh, S.catLoading ? 'Vérification…' : 'Vérifier le catalogue', S.siteUpdate ? 'Mise à jour disponible' : 'Installé : v' + CATALOGUE.version, S.siteUpdate ? ' style="border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)"' : '');
   return '<div class="menu-back" data-a="toggleMenu"></div><div class="menu tiles" role="menu">' +
+    '<div class="mgroup">Caisse</div><div class="mgrid">' + vente + '</div>' +
     '<div class="mgroup">Ventes</div><div class="mgrid">' + ventes + '</div>' +
     '<div class="mgroup">Catalogue</div><div class="mgrid">' + catalogue + '</div>' +
     '<button class="mhome" data-a="goHome">' + MI.home + '<span>Retour à l\u2019accueil</span><span class="mt-s">Paramètres de la tablette</span></button>' +
@@ -1168,16 +1172,6 @@ function vFree() {
     '<div class="actions"><button class="btn" data-a="close">Annuler</button><button class="btn btn-primary" data-a="addFree"' + (S.freeLabel.trim() && num(S.freePrice) > 0 ? '' : ' disabled') + '>Ajouter</button></div></div></div>';
 }
 
-function vDisc() {
-  var base, title, sub;
-  if (S.discTarget === 'ticket') { base = up5(subtotal()); title = 'Remise sur le ticket'; sub = 'Sous-total : ' + money(base); }
-  else { var l = S.cart[S.discTarget]; base = l.price * l.qty; title = 'Remise sur l’article'; sub = l.qty + ' × ' + esc(l.name) + ' · ' + money(base); }
-  return '<div class="overlay"><div class="modal"><div><h2>' + title + '</h2><div class="sub">' + sub + '</div></div>' +
-    '<div class="seg" style="align-self:flex-start"><button class="' + (S.discType === '%' ? 'on' : '') + '" data-a="discType" data-v="%">en %</button><button class="' + (S.discType === '€' ? 'on' : '') + '" data-a="discType" data-v="€">en €</button></div>' +
-    '<label class="f">Valeur<input type="text" inputmode="decimal" data-f="discVal" value="' + esc(S.discVal) + '" placeholder="0" autocomplete="off"></label>' +
-    '<div style="font-size:16px">Nouveau prix (arrondi aux 5 cts supérieurs) : <strong>' + money(applyDisc(base, { type: S.discType, val: num(S.discVal) })) + '</strong></div>' +
-    '<div class="actions"><button class="btn btn-danger" data-a="removeDisc">Retirer la remise</button><div style="flex:1"></div><button class="btn" data-a="close">Annuler</button><button class="btn btn-primary" data-a="applyDisc">Appliquer</button></div></div></div>';
-}
 
 function vPay() {
   var t = total(), rec = num(S.received), ch = rec - t, mixC = num(S.mix);
@@ -1260,7 +1254,6 @@ function render() {
   var act = document.activeElement, f = act && act.dataset ? act.dataset.f : null, pos = f ? act.selectionStart : null;
   var html = S.screen === 'home' ? vHome() : S.screen === 'setup' ? vSetup() : vPos();
   if (S.modal === 'free') html += vFree();
-  else if (S.modal === 'disc') html += vDisc();
   else if (S.modal === 'pay') html += vPay();
   else if (S.modal === 'json') html += vJson();
   else if (S.modal === 'days') html += vDays();

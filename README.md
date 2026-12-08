@@ -37,6 +37,7 @@ Le catalogue (points de vente, catégories, articles, prix) est **géré et publ
 - À chaque ouverture avec du réseau, la caisse compare le `catalogue.json` en ligne avec le sien (numéro de `version` **ou contenu**) ; s'il est différent, « Nouveau catalogue disponible » (**Installer** ou **Plus tard** ; le panier en cours est vidé à l'installation). Pendant le service, elle ne le propose que sur demande.
 - **⋮ → Vérifier le catalogue** : la tuile indique la version installée, ou « Mise à jour disponible ». Sinon : « Le catalogue est à jour », ou « Pas de réseau ».
 - L'ordre d'affichage suit l'attribut `ordre`. Les IDs des articles ne doivent plus changer une fois des ventes faites.
+- **Raccourci article** (v20) : choisi dans l'app Admin (**Bar › Paramètres**), publié dans `catalogue.json` sous `parametres.raccourciArticle` (`{ "actif": true, "produitId": "…" }`). La caisse affiche alors, au bout de la barre des catégories (sur téléphone : sur une ligne sous la barre), un bouton « + <article>  <prix> » qui ajoute cet article au panier. Pas de bouton si le raccourci est désactivé, absent, ou si l'article est masqué ou inconnu.
 
 ## Envoi des ventes sur GitHub (automatique)
 
@@ -51,7 +52,11 @@ Dépôt **privé** `scraper147/ventes`, dossier `bar/`. Le jeton GitHub des cais
 
 ## Menu ⋮
 
-Tuiles : **Envoyer maintenant** (si l'envoi est verrouillé : « toucher pour déverrouiller »), **Ventes des jours précédents** (Télécharger, Envoyer sur GitHub, Effacer), **Vérifier le catalogue**, puis **Retour à l'accueil** (paramètres de la tablette). Le fichier du jour se télécharge dans « Ventes des jours précédents » (tuile « Exporter les ventes du jour » retirée en v19).
+Tuiles : **Article libre** (groupe Caisse, v20 : libellé et prix au choix ; ouvre la caisse si l'Historique était affiché), **Envoyer maintenant** (si l'envoi est verrouillé : « toucher pour déverrouiller »), **Ventes des jours précédents** (Télécharger, Envoyer sur GitHub, Effacer), **Vérifier le catalogue**, puis **Retour à l'accueil** (paramètres de la tablette). Le fichier du jour se télécharge dans « Ventes des jours précédents » (tuile « Exporter les ventes du jour » retirée en v19).
+
+## Remises
+
+Retirées en v20 (sur l'article et sur le ticket). Les fichiers de ventes gardent les champs `remise` et `remiseTicket` (toujours `null`) et `sousTotal` (= `total`), pour rester lisibles par l'Admin et le bilan ; les anciennes ventes avec remise s'affichent toujours avec leur remise dans l'Historique.
 
 ## Annuler une vente
 
@@ -91,7 +96,7 @@ Dans l'**app Admin** (catalogue du bar), puis publier le catalogue : il remplace
 
 Les caisses du compte partagent l'adresse `scraper147.github.io` (caisse sapins dans `/sapin/`, Caisse Bar dans `/bar/`). Pour qu'elles cohabitent :
 - clés de stockage propres : `bar-caisse`, `bar-caisse-catalogue` ;
-- cache hors ligne propre, préfixé `caisse-bar-` (actuellement `caisse-bar-v19`) : une mise à jour de la Caisse Bar ne supprime que ses anciens caches, jamais ceux de la caisse sapins ;
+- cache hors ligne propre, préfixé `caisse-bar-` (actuellement `caisse-bar-v20`) : une mise à jour de la Caisse Bar ne supprime que ses anciens caches, jamais ceux de la caisse sapins ;
 - icône « Caisse Bar », `start_url` et `scope` limités à `./` (le dossier `/bar/`).
 
 Pour une mise à jour, augmentez uniquement le numéro dans `sw.js` (`var CACHE = PREFIX + 'v20';`), sans changer le préfixe.
