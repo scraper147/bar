@@ -1,7 +1,7 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 21,
+  "version": 22,
   "date": "2026-12-08",
   "pointsDeVente": [
     {
@@ -424,7 +424,7 @@
       "produitId": "vins-1"
     },
     "gestionCaisse": {
-      "actif": true
+      "actif": false
     }
   }
 }
