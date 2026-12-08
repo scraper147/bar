@@ -1,7 +1,7 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 24,
+  "version": 25,
   "date": "2026-12-08",
   "pointsDeVente": [
     {
@@ -433,19 +433,5 @@
     "gestionCaisse": {
       "actif": false
     }
-  },
-  "offres": [
-    {
-      "id": "of-happy-hour-vin-chaud",
-      "libelle": "Happy hour vin chaud",
-      "actif": true,
-      "produitId": "vins-2",
-      "remise": {
-        "type": "lot",
-        "achetes": 2,
-        "offerts": 1
-      },
-      "pointsDeVente": []
-    }
-  ]
+  }
 }
