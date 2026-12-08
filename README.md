@@ -52,7 +52,29 @@ Dépôt **privé** `scraper147/ventes`, dossier `bar/`. Le jeton GitHub des cais
 
 ## Menu ⋮
 
-Tuiles : **Article libre** (groupe Caisse, v20 : libellé et prix au choix ; ouvre la caisse si l'Historique était affiché), **Envoyer maintenant** (si l'envoi est verrouillé : « toucher pour déverrouiller »), **Ventes des jours précédents** (Télécharger, Envoyer sur GitHub, Effacer), **Vérifier le catalogue**, puis **Retour à l'accueil** (paramètres de la tablette). Le fichier du jour se télécharge dans « Ventes des jours précédents » (tuile « Exporter les ventes du jour » retirée en v19).
+Tuiles : **Article libre** (groupe Caisse, v20 : libellé et prix au choix ; ouvre la caisse si l'Historique était affiché), **Gestion de caisse** (si activée dans l'Admin), **Envoyer maintenant** (si l'envoi est verrouillé : « toucher pour déverrouiller »), **Ventes des jours précédents** (Télécharger, Envoyer sur GitHub, Effacer), **Vérifier le catalogue**, puis **Retour à l'accueil** (paramètres de la tablette). Le fichier du jour se télécharge dans « Ventes des jours précédents » (tuile « Exporter les ventes du jour » retirée en v19).
+
+## Journée de vente (v20)
+
+La journée va de **6 h à 6 h** : une vente faite à 1 h du matin compte dans la soirée de la veille (même fichier `bar/…`, même date, Historique « Aujourd'hui »). L'en-tête affiche la date de la journée. Le fichier de ventes indique `"debutJournee": "06:00"`.
+
+## Écran toujours allumé (v20)
+
+Tant que la caisse est au premier plan, la tablette ne se met pas en veille (navigateurs compatibles : Chrome / Edge). Brancher la tablette pendant le service.
+
+## Gestion de caisse (v20, à activer dans l'Admin)
+
+Activée dans l'app Admin (**Bar › Paramètres › Gestion de caisse**, publiée dans `catalogue.json` sous `parametres.gestionCaisse.actif`). Quand elle est active :
+- à l'ouverture de la caisse, la tablette demande le **fond de caisse** du jour (« Plus tard » possible) ;
+- menu **⋮ → Gestion de caisse** : fond (modifiable), ventes en cash, **Ajout**, **Retrait** (montant + motif), **cash attendu dans le tiroir** (fond + ventes cash + ajouts − retraits ; ventes annulées exclues) et **Décompte final** (montant compté → écart). Le décompte peut être refait ; s'il y a eu des ventes depuis, la fenêtre le signale.
+- tout part dans le fichier de ventes du jour (rubrique `caisse` : fond, mouvements, totalAjouts, totalRetraits, ventesCash, cashAttendu, decompte {montant, attendu, ecart}) avec l'envoi automatique.
+
+## Offres (v20, créées dans l'Admin)
+
+Publiées dans `catalogue.json › offres`. Chaque offre vise un **article** ou une **catégorie**, avec une remise en % (100 % = offert), en € ou un **prix fixe**, pour certains points de vente (aucun = tous), entre deux dates de journée et dans une plage horaire (qui peut passer minuit, ex. 22:00 → 03:00). Hors de ces conditions elle est ignorée ; une offre invalide aussi.
+- Tuile : prix barré, nouveau prix et nom de l'offre ; le raccourci aussi. Si plusieurs offres s'appliquent, le prix le plus bas gagne. L'écran se met à jour seul au début et à la fin d'une offre (toutes les 30 s).
+- Le prix est fixé quand l'article entre dans le panier.
+- Ventes : la ligne garde `prixUnitaire` (prix payé), `prixNormal`, `offre {id, libelle, remise}`, `remiseOffre` ; la vente a `remiseOffres`, le fichier `totalRemiseOffres`.
 
 ## Remises
 

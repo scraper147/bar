@@ -53,6 +53,11 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .free.shortcut .sl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .free.shortcut .sp{font-weight:700;color:var(--muted);flex-shrink:0}
 .free.shortcut:active{background:var(--tint)}
+.gcbox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.gcrow{font-size:16px;gap:10px}.gcrow .small{margin-left:8px;height:34px}
+.gcrow.strong{font-size:19px;font-weight:800;border-top:1px solid var(--line);padding-top:8px}
+.gcdec{border-radius:12px;padding:10px 14px;background:var(--soft);font-size:15px;border-left:4px solid var(--amber)}.gcdec.ok{border-left-color:var(--green)}
+.gclist{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted);max-height:180px;overflow:auto}
 .scrow{flex-shrink:0;display:flex}
 .phone .scrow .free.shortcut{flex:1;justify-content:center}
 .products{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:11px;align-content:start}
@@ -60,6 +65,10 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .prod .m{font-size:16px;font-weight:800;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .prod .s{font-size:14px;color:var(--muted)}
 .prod .p{font-size:16px;font-weight:800;color:var(--green)}
+.prod .p s,.free .sp s,.line .u s{font-weight:600;color:var(--muted);margin-right:4px}
+.prod.of{border:2px solid var(--accent)}
+.prod .ofb{font-size:12px;font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.prod.of .m{-webkit-line-clamp:2 !important}
 .cart{width:380px;flex-shrink:0;display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line)}
 .cart-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
 .cart-h h2{margin:0;font-size:22px;font-weight:800}
@@ -398,7 +407,24 @@ function normalizeCatalogue(c) {
   if (!cats.length) throw new Error('Aucun produit actif.');
   /* v20 : raccourci choisi dans l'Admin (Bar › Paramètres) ; ignoré s'il est désactivé ou si l'article n'est pas visible */
   var ra = c.parametres && c.parametres.raccourciArticle, raccourci = ra && ra.actif === true && ids[ra.produitId] ? String(ra.produitId) : null;
-  return applyPrices(withLocal({ version: Number(c.version) || 0, date: String(c.date || ''), exemple: !!c.exemple, pointsDeVente: pdv, categories: cats, raccourci: raccourci }));
+  /* v20 : gestion de caisse (fond, retraits / ajouts, décompte) activée dans l'Admin (Bar › Paramètres) */
+  var gc = c.parametres && c.parametres.gestionCaisse, gestionCaisse = !!(gc && gc.actif === true);
+  /* v20 : offres créées dans l'Admin (Bar › Offres) ; une offre invalide est ignorée, sans bloquer le catalogue */
+  var catIds = {}; cats.forEach(function (k) { catIds[k.id] = 1; });
+  var reD = /^\d{4}-\d{2}-\d{2}$/, reH = /^([01]\d|2[0-3]):[0-5]\d$/;
+  var offres = (Array.isArray(c.offres) ? c.offres : []).filter(function (o) {
+    if (!o || o.actif === false || !o.id || !o.remise) return false;
+    if (!(o.produitId ? ids[o.produitId] : o.categorieId ? catIds[o.categorieId] : false)) return false;
+    var t = o.remise.type, v = Number(o.remise.valeur);
+    if (!(t === 'pourcent' && v > 0 && v <= 100) && !(t === 'euro' && v > 0) && !(t === 'prix' && v >= 0)) return false;
+    if ((o.dateDebut && !reD.test(o.dateDebut)) || (o.dateFin && !reD.test(o.dateFin)) || (o.heureDebut && !reH.test(o.heureDebut)) || (o.heureFin && !reH.test(o.heureFin))) return false;
+    return true;
+  }).map(function (o) {
+    return { id: String(o.id), libelle: String(o.libelle || 'Offre'), produitId: o.produitId ? String(o.produitId) : null, categorieId: o.produitId ? null : String(o.categorieId),
+      remise: { type: o.remise.type, valeur: Number(o.remise.valeur) }, pointsDeVente: Array.isArray(o.pointsDeVente) ? o.pointsDeVente.map(String) : [],
+      dateDebut: o.dateDebut || null, dateFin: o.dateFin || null, heureDebut: o.heureDebut || null, heureFin: o.heureFin || null };
+  });
+  return applyPrices(withLocal({ version: Number(c.version) || 0, date: String(c.date || ''), exemple: !!c.exemple, pointsDeVente: pdv, categories: cats, raccourci: raccourci, gestionCaisse: gestionCaisse, offres: offres }));
 }
 var CATALOGUE;
 try { CATALOGUE = normalizeCatalogue(JSON.parse(localStorage.getItem(CAT_KEY))); } catch (e) { CATALOGUE = null; }
@@ -428,7 +454,7 @@ var S = {
   screen: 'home', tab: 'caisse', menu: false, placeId: null, pending: null, openedDate: null,
   cat: CATALOGUE ? CATALOGUE.categories[0].id : null, cart: [], modal: null,
   freeLabel: '', freePrice: '',
-  payMode: 'cash', received: '', mix: '', days: {}, toast: '', exported: {}, usedPct: 0, confirmDel: null, cartOpen: false
+  payMode: 'cash', received: '', mix: '', days: {}, caisse: {}, cfType: null, cfVal: '', cfMotif: '', cfAsked: null, toast: '', exported: {}, usedPct: 0, confirmDel: null, cartOpen: false
 };
 // Mémoire locale (simule le fichier de la tablette)
 try {
@@ -439,6 +465,7 @@ try {
     // Ventes par jour : { "AAAA-MM-JJ": [ventes] } (reprise de l'ancien format à un seul jour)
     S.days = saved.days || {};
     S.exported = saved.exported || {};
+    S.caisse = saved.caisse || {};
     if (saved.sales && saved.sales.length && saved.salesDate && !S.days[saved.salesDate]) S.days[saved.salesDate] = saved.sales;
   }
 } catch (e) {}
@@ -449,7 +476,7 @@ function storageMo(n) { return (n / 1000000).toFixed(1).replace('.', ',') + ' Mo
 function refreshUsage() { S.usedPct = Math.round(storageUsed() * 100 / STORAGE_LIMIT); }
 function persist(noSync) {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ placeId: S.placeId, days: S.days, openedDate: S.openedDate, exported: S.exported }));
+    localStorage.setItem(STORE_KEY, JSON.stringify({ placeId: S.placeId, days: S.days, openedDate: S.openedDate, exported: S.exported, caisse: S.caisse }));
     refreshUsage();
     if (!noSync && typeof autoSchedule === 'function') autoSchedule(AUTO_DELAI); // modification : envoi automatique un peu plus tard
     return true;
@@ -459,7 +486,9 @@ function persist(noSync) {
 function lineTotal(l) { return l.price * l.qty; }
 function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTotal(l); }, 0); }
 function total() { return up5(subtotal()); }
-function today() { return isoDate(new Date()); }
+/* v20 : journée de vente de 6 h à 6 h (une soirée = un seul fichier, à la date de la soirée) */
+var DEBUT_JOURNEE = 6;
+function today() { return isoDate(new Date(Date.now() - DEBUT_JOURNEE * 3600000)); }
 function validSales(list) { return (list || []).filter(function (v) { return !v.annulation; }); }
 function salesOf(date) { return S.days[date || today()] || []; }
 function placeOf(date) {
@@ -473,7 +502,7 @@ function dayFile(date) {
   date = date || today();
   var all = salesOf(date), sales = validSales(all);
   return {
-    format: 'caisse-bar/ventes', formatVersion: 1, date: date,
+    format: 'caisse-bar/ventes', formatVersion: 1, date: date, debutJournee: pad(DEBUT_JOURNEE) + ':00',
     pointDeVente: placeOf(date),
     catalogueVersion: CATALOGUE ? CATALOGUE.version : null, miseAJour: isoLocal(new Date()),
     nombreVentes: sales.length,
@@ -481,6 +510,8 @@ function dayFile(date) {
     totalJournee: r2(sales.reduce(function (a, v) { return a + v.total; }, 0)),
     totalCash: r2(sales.reduce(function (a, v) { return a + v.paiement.cash; }, 0)),
     totalBancontact: r2(sales.reduce(function (a, v) { return a + v.paiement.bancontact; }, 0)),
+    totalRemiseOffres: r2(sales.reduce(function (a, v) { return a + (v.remiseOffres || 0); }, 0)),
+    caisse: gcOn() || S.caisse[date] ? caisseResume(date) : null,
     ventes: all
   };
 }
@@ -527,7 +558,7 @@ function ghPath(date) {
   var pl = placeOf(date) || {};
   return 'bar/' + date + '_' + (slug(pl.id || 'pdv').slice(0, 12) || 'pdv') + '_' + (slug(pl.nom || 'bar').slice(0, 24) || 'bar') + '_' + GH.appareil + '.json';
 }
-function daySig(date) { var l = salesOf(date), pl = placeOf(date) || {}; return l.length + '|' + r2(l.reduce(function (a, v) { return a + v.total; }, 0)) + '|' + l.filter(function (v) { return v.annulation; }).length + '|' + (pl.id || '') + '|' + (pl.nom || ''); }
+function daySig(date) { var l = salesOf(date), pl = placeOf(date) || {}; return l.length + '|' + r2(l.reduce(function (a, v) { return a + v.total; }, 0)) + '|' + l.filter(function (v) { return v.annulation; }).length + '|' + (pl.id || '') + '|' + (pl.nom || '') + '|' + JSON.stringify(S.caisse[date] || null); }
 function ghUrl(path) { return '/repos/' + GH_REPO + '/contents/' + path.split('/').map(encodeURIComponent).join('/'); }
 /* Envoi d'un jour (remplace le fichier de cette tablette). Lance une exception (code HTTP, ou 0 sans réseau) en cas d'échec. */
 async function ghPut(date, auto) {
@@ -647,7 +678,22 @@ var A = {
   pickPending: function (id) { S.pending = id; },
   saveSetup: function () { S.placeId = S.pending; S.screen = 'home'; persist(); },
   goHome: function () { S.screen = 'home'; S.menu = false; if (S.siteUpdate && !S.modal) { S.importing = S.siteUpdate; S.modal = 'import'; } },
-  openPos: function () { S.screen = 'pos'; S.tab = 'caisse'; S.openedDate = today(); persist(); },
+  openPos: function () {
+    S.screen = 'pos'; S.tab = 'caisse'; S.openedDate = today(); persist();
+    // gestion de caisse active et pas encore de fond aujourd'hui : on le demande une fois (« Plus tard » possible)
+    if (gcOn() && !(cjOf() && cjOf().fond) && S.cfAsked !== today()) { S.cfAsked = today(); S.cfFirst = true; S.cfType = 'fond'; S.cfVal = ''; S.cfMotif = ''; S.modal = 'cform'; }
+  },
+  openCaisse: function () { S.menu = false; S.modal = 'caisse'; },
+  cfOpen: function (t) { S.cfFirst = false; S.cfType = t; S.cfMotif = ''; var c = cjOf(); S.cfVal = t === 'fond' && c && c.fond ? String(c.fond.montant).replace('.', ',') : ''; S.modal = 'cform'; },
+  cfCancel: function () { S.modal = S.cfFirst ? null : 'caisse'; S.cfFirst = false; },
+  cfSave: function () {
+    var t = S.cfType, v = r2(num(S.cfVal)), c = cjMake(), h = isoLocal(new Date());
+    if (t === 'fond') c.fond = { montant: v, horodatage: h };
+    else if (t === 'decompte') { var att = caisseResume().cashAttendu; c.decompte = { montant: v, horodatage: h, attendu: att, ecart: r2(v - att) }; }
+    else c.mouvements.push({ type: t, montant: v, motif: S.cfMotif.trim(), horodatage: h });
+    var first = S.cfFirst; S.cfFirst = false; S.modal = first ? null : 'caisse';
+    if (persist()) toast({ fond: 'Fond de caisse enregistré', retrait: 'Retrait enregistré', ajout: 'Ajout enregistré', decompte: 'Décompte enregistré' }[t]);
+  },
   fullscreen: function () { var el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el); },
   tab: function (t) { S.tab = t; S.menu = false; S.cartOpen = false; if (t === 'hist') S.histDay = today(); },
   toggleMenu: function () { S.menu = !S.menu; },
@@ -658,9 +704,10 @@ var A = {
   add: function (pid) {
     var c, it;
     CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === pid) { c = k; it = p; } }); });
-    var i = S.cart.findIndex(function (l) { return l.produitId === pid && l.price === it.prix; });
+    var b = bestOffer(it, c.id), px = b ? b.prix : it.prix, of = b ? { id: b.offre.id, libelle: b.offre.libelle, prixNormal: it.prix, remise: b.offre.remise } : null;
+    var i = S.cart.findIndex(function (l) { return l.produitId === pid && l.price === px && ((l.offre && l.offre.id) || null) === (of ? of.id : null); });
     if (i >= 0) S.cart[i].qty++;
-    else S.cart.push({ produitId: pid, categorie: c.nom, name: c.prefixe ? c.nom + ' ' + it.libelle : it.libelle, price: it.prix, qty: 1, disc: null });
+    else S.cart.push({ produitId: pid, categorie: c.nom, name: c.prefixe ? c.nom + ' ' + it.libelle : it.libelle, price: px, qty: 1, disc: null, offre: of });
   },
   inc: function (i) { S.cart[+i].qty++; },
   dec: function (i) { i = +i; if (--S.cart[i].qty <= 0) S.cart.splice(i, 1); },
@@ -758,9 +805,12 @@ var A = {
       id: p.id + '-' + today().replace(/-/g, '') + '-' + ('000' + n).slice(-4),
       horodatage: isoLocal(d),
       pointDeVente: { id: p.id, nom: p.nom },
-      lignes: S.cart.map(function (l) { return { produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: l.qty, remise: null, total: r2(lineTotal(l)) }; }),
+      lignes: S.cart.map(function (l) { var o = { produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: l.qty, remise: null, total: r2(lineTotal(l)) };
+        if (l.offre) { o.prixNormal = r2(l.offre.prixNormal); o.offre = { id: l.offre.id, libelle: l.offre.libelle, remise: l.offre.remise }; o.remiseOffre = r2((l.offre.prixNormal - l.price) * l.qty); }
+        return o; }),
       sousTotal: r2(up5(subtotal())), remiseTicket: null, total: r2(t), paiement: pay
     });
+    var vn = list[list.length - 1], ro = r2(vn.lignes.reduce(function (a, l) { return a + (l.remiseOffre || 0); }, 0)); if (ro > 0) vn.remiseOffres = ro;
     S.cart = []; S.modal = null; S.cartOpen = false;
     if (persist()) toast(msg); else S.storageMsg = msg.replace('Vente enregistrée', 'Vente NON enregistrée dans l\u2019appareil');
   },
@@ -797,6 +847,61 @@ var A = {
     if (persist()) toast('Ventes du ' + frDate(d) + ' effacées de l\u2019appareil');
   }
 };
+
+
+/* ---------- v20 : offres (créées dans l'Admin, publiées dans catalogue.json › offres) ----------
+   Une offre vise un article (produitId) ou une catégorie (categorieId), avec une remise en %, en € ou un prix fixe,
+   pour certains points de vente (vide = tous), entre deux dates de journée et dans une plage horaire (peut passer minuit).
+   Si plusieurs offres s'appliquent, la caisse prend le prix le plus bas. Le prix est fixé au moment où l'article entre dans le panier. */
+function hmNow() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function offerLive(o) {
+  var j = today(), h = hmNow();
+  if (o.pointsDeVente.length && o.pointsDeVente.indexOf(S.placeId) < 0) return false;
+  if (o.dateDebut && j < o.dateDebut) return false;
+  if (o.dateFin && j > o.dateFin) return false;
+  if (o.heureDebut || o.heureFin) {
+    var a = o.heureDebut || '00:00', b = o.heureFin || '24:00';
+    if (a <= b ? !(h >= a && h < b) : !(h >= a || h < b)) return false;
+  }
+  return true;
+}
+function offerPrice(o, prix) {
+  var v = o.remise.valeur, t = o.remise.type;
+  return r2(Math.max(0, t === 'pourcent' ? prix * (1 - v / 100) : t === 'euro' ? prix - v : Math.min(prix, v)));
+}
+function bestOffer(p, catId) {
+  if (!CATALOGUE || !CATALOGUE.offres || !CATALOGUE.offres.length) return null;
+  var best = null;
+  CATALOGUE.offres.forEach(function (o) {
+    if (o.produitId ? o.produitId !== p.id : o.categorieId !== catId) return;
+    if (!offerLive(o)) return;
+    var px = offerPrice(o, p.prix);
+    if (px < p.prix - 0.001 && (!best || px < best.prix)) best = { prix: px, offre: o };
+  });
+  return best;
+}
+function catOf(pid) { var r = null; CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === pid) r = k.id; }); }); return r; }
+function remiseTxt(o) { var v = o.remise.valeur; return o.remise.type === 'pourcent' ? (v === 100 ? 'offert' : '−' + String(v).replace('.', ',') + ' %') : o.remise.type === 'euro' ? '−' + money(v) : 'prix ' + money(v); }
+function priceHtml(p, catId) {
+  var b = bestOffer(p, catId);
+  return b ? '<span class="p"><s>' + money(p.prix) + '</s> ' + money(b.prix) + '</span>' : '<span class="p">' + money(p.prix) + '</span>';
+}
+setInterval(function () { if (S.screen === 'pos' && !S.modal && !S.menu && CATALOGUE && CATALOGUE.offres && CATALOGUE.offres.length) render(); }, 30000); // début / fin d'une offre
+
+/* ---------- v20 : gestion de caisse (si activée dans l'Admin) ----------
+   Par journée : fond de caisse, retraits et ajouts de cash, décompte final. Le cash attendu = fond + ventes en cash + ajouts − retraits. */
+function cjOf(date) { return S.caisse[date || today()] || null; }
+function cjMake() { var d = today(); return S.caisse[d] || (S.caisse[d] = { fond: null, mouvements: [], decompte: null }); }
+function caisseResume(date) {
+  date = date || today();
+  var c = cjOf(date) || { fond: null, mouvements: [], decompte: null };
+  var aj = r2(c.mouvements.filter(function (m) { return m.type === 'ajout'; }).reduce(function (a, m) { return a + m.montant; }, 0));
+  var re = r2(c.mouvements.filter(function (m) { return m.type === 'retrait'; }).reduce(function (a, m) { return a + m.montant; }, 0));
+  var vc = r2(validSales(salesOf(date)).reduce(function (a, v) { return a + v.paiement.cash; }, 0));
+  return { fond: c.fond, mouvements: c.mouvements, totalAjouts: aj, totalRetraits: re, ventesCash: vc,
+           cashAttendu: r2((c.fond ? c.fond.montant : 0) + vc + aj - re), decompte: c.decompte };
+}
+function gcOn() { return !!(CATALOGUE && CATALOGUE.gestionCaisse); }
 
 /* ---------- Vues ---------- */
 var ICON_PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="stroke:var(--green)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
@@ -890,6 +995,7 @@ function vImport() {
       '<strong style="font-size:18px">' + esc(catalogueLabel(c)) + '</strong>' +
       '<span class="sub">' + c.categories.map(function (k) { return esc(k.nom) + ' (' + k.produits.length + ')'; }).join(' · ') + '</span>' +
       '<span class="sub">Points de vente : ' + c.pointsDeVente.map(function (p) { return esc(p.nom); }).join(', ') + '</span>' +
+      '<span class="sub">Gestion de caisse : ' + (c.gestionCaisse ? 'activée' : 'désactivée') + ' · Offres : ' + (c.offres || []).length + '</span>' +
       '<span class="sub">Raccourci : ' + (function () { var r = null; if (c.raccourci) c.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === c.raccourci) r = p; }); }); return r ? esc(r.libelle) : 'aucun'; })() + '</span>' +
     '</div>' +
     warns.map(function (w) { return '<div style="padding:10px 14px;border-radius:10px;background:var(--warn-bg);color:var(--warn-text);font-weight:700;font-size:15px">' + w + '</div>'; }).join('') +
@@ -905,13 +1011,14 @@ function shortcutItem(CATS) {
 function vCaisse() {
   var CATS = visibleCats();
   var cat = CATS.filter(function (c) { return c.id === S.cat; })[0] || CATS[0] || { nom: '', produits: [] };
-  var sc = shortcutItem(CATS), scBtn = sc ? '<button class="free shortcut" data-a="add" data-v="' + esc(sc.id) + '"><span class="sl">+ ' + esc(sc.libelle) + '</span><span class="sp">' + money(sc.prix) + '</span></button>' : '';
+  var sc = shortcutItem(CATS), scBtn = sc ? '<button class="free shortcut" data-a="add" data-v="' + esc(sc.id) + '"><span class="sl">+ ' + esc(sc.libelle) + '</span><span class="sp">' + (function () { var b = bestOffer(sc, catOf(sc.id)); return b ? '<s>' + money(sc.prix) + '</s> ' + money(b.prix) : money(sc.prix); })() + '</span></button>' : '';
   var html = '<div class="body"><div class="catalog"><div class="cats">' +
     CATS.map(function (c) { return '<button class="cat' + (c.id === cat.id ? ' on' : '') + '" data-a="cat" data-v="' + c.id + '">' + esc(c.nom) + '</button>'; }).join('') +
     (PHONE ? '' : scBtn) + '</div>' + (PHONE && scBtn ? '<div class="scrow">' + scBtn + '</div>' : '') + '<div class="products">' +
     (CATS.length ? '' : '<div class="emptycat">Aucun article actif. Réactivez-en dans <strong>⋮ → Gérer le catalogue</strong>.</div>') +
     cat.produits.map(function (p) {
-      return '<button class="prod" data-a="add" data-v="' + p.id + '"><div style="display:flex;flex-direction:column;gap:2px"><span class="m">' + esc(p.libelle) + '</span><span class="s">' + esc(cat.nom) + '</span></div><span class="p">' + money(p.prix) + '</span></button>';
+      var b = bestOffer(p, cat.id);
+      return '<button class="prod' + (b ? ' of' : '') + '" data-a="add" data-v="' + p.id + '"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="m">' + esc(p.libelle) + '</span>' + (b ? '<span class="ofb">' + esc(b.offre.libelle) + '</span>' : '<span class="s">' + esc(cat.nom) + '</span>') + '</div>' + priceHtml(p, cat.id) + '</button>';
     }).join('') + '</div></div>';
 
   if (PHONE && S.cart.length && !S.cartOpen) {
@@ -921,7 +1028,8 @@ function vCaisse() {
   html += '<div class="cart' + (S.cartOpen ? ' open' : '') + '"><div class="cart-h">' + (PHONE ? '<button class="back" data-a="closeCart">← Produits</button>' : '') + '<h2>Panier</h2>' + (S.cart.length ? '<button class="small btn-danger" data-a="clear">Vider</button>' : '') + '</div><div class="lines">';
   if (!S.cart.length) html += '<div class="empty">Touchez un produit pour l\'ajouter</div>';
   S.cart.forEach(function (l, i) {
-    html += '<div class="line"><div class="info"><span class="n">' + esc(l.name) + '</span><span class="u">' + money(l.price) + ' / pièce</span></div>' +
+    html += '<div class="line"><div class="info"><span class="n">' + esc(l.name) + '</span><span class="u">' + (l.offre ? '<s>' + money(l.offre.prixNormal) + '</s> ' : '') + money(l.price) + ' / pièce</span>' +
+      (l.offre ? '<span class="d">' + esc(l.offre.libelle) + ' · ' + esc(remiseTxt(l.offre)) + '</span>' : '') + '</div>' +
       '<div class="qty"><button data-a="dec" data-v="' + i + '" aria-label="Retirer un">−</button><span>' + l.qty + '</span><button data-a="inc" data-v="' + i + '" aria-label="Ajouter un">+</button></div>' +
       '<span class="t">' + money(lineTotal(l)) + '</span></div>';
   });
@@ -961,6 +1069,7 @@ function vHist() {
 }
 
 var MI = {
+  cash: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v.01M18 14.5v.01"/></svg>',
   down: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   cal: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
   up: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18H6a4 4 0 0 1-.6-7.96A6 6 0 0 1 17.3 8.5 4.5 4.5 0 0 1 17 18h-1"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>',
@@ -974,7 +1083,8 @@ function vMenu() {
   function tile(a, icon, label, sub, extra) {
     return '<button class="mtile" data-a="' + a + '"' + (extra || '') + '>' + icon + '<span class="mt-l">' + label + '</span>' + (sub ? '<span class="mt-s">' + sub + '</span>' : '') + '</button>';
   }
-  var vente = tile('openFree', MI.plus, 'Article libre', 'Libellé et prix au choix');
+  var vente = tile('openFree', MI.plus, 'Article libre', 'Libellé et prix au choix') +
+    (gcOn() ? (function () { var r = caisseResume(); return tile('openCaisse', MI.cash, 'Gestion de caisse', r.fond ? 'Cash attendu ' + money(r.cashAttendu) : 'Fond de caisse à saisir'); })() : '');
   var ventes = (ghConfigured() ? (ghReady() ? tile('ghSend', MI.up, S.ghBusy ? 'Envoi en cours…' : 'Envoyer maintenant', 'Sur GitHub · ' + (autoStatus() || {}).court, S.ghBusy ? ' disabled' : '')
       : tile('openGh', MI.up, 'Envoyer maintenant', 'Verrouillé : toucher pour déverrouiller')) : '') +
     tile('showDays', MI.cal, 'Ventes des jours précédents', 'Télécharger, envoyer, effacer');
@@ -997,7 +1107,7 @@ function vPosPhone(d, p) {
 }
 
 function vPos() {
-  var d = new Date(), p = findPlace(S.placeId);
+  var d = new Date(today() + 'T12:00:00'), p = findPlace(S.placeId); // date de la journée de vente
   if (PHONE) return vPosPhone(d, p);
   return '<div class="full"><div class="header"><img src="' + LOGO_TEXT + '" alt="Chlorophylle Night">' +
     '<div class="seg"><button class="' + (S.tab === 'caisse' ? 'on' : '') + '" data-a="tab" data-v="caisse">Caisse</button><button class="' + (S.tab === 'hist' ? 'on' : '') + '" data-a="tab" data-v="hist">Historique</button></div>' +
@@ -1165,6 +1275,41 @@ function vGhRes() {
     '<div class="actions"><button class="btn btn-primary" data-a="close">OK</button></div></div></div>';
 }
 
+
+function vCaisseGest() {
+  var r = caisseResume(), d = today();
+  function row(l, v, strong) { return '<div class="row gcrow' + (strong ? ' strong' : '') + '"><span>' + l + '</span><span>' + v + '</span></div>'; }
+  var nAfter = r.decompte ? validSales(salesOf(d)).filter(function (v) { return v.horodatage > r.decompte.horodatage; }).length : 0;
+  var html = '<div class="overlay"><div class="modal" style="width:min(560px,96vw)"><h2>Gestion de caisse</h2>' +
+    '<div class="sub">Journée du ' + frDate(d) + ' (de ' + DEBUT_JOURNEE + ' h à ' + DEBUT_JOURNEE + ' h) · ' + esc((findPlace(S.placeId) || {}).nom || '') + '</div>' +
+    '<div class="gcbox">' +
+    row('Fond de caisse', r.fond ? money(r.fond.montant) + ' <button class="small" data-a="cfOpen" data-v="fond">Modifier</button>' : '<button class="small" data-a="cfOpen" data-v="fond">Saisir le fond</button>') +
+    row('Ventes en cash', money(r.ventesCash)) +
+    row('Ajouts', '+ ' + money(r.totalAjouts)) +
+    row('Retraits', '− ' + money(r.totalRetraits)) +
+    row('Cash attendu dans le tiroir', money(r.cashAttendu), true) + '</div>';
+  if (r.decompte) html += '<div class="gcdec' + (Math.abs(r.decompte.ecart) < 0.005 ? ' ok' : '') + '">Décompte de ' + r.decompte.horodatage.slice(11, 16) + ' : compté <b>' + money(r.decompte.montant) + '</b>, attendu ' + money(r.decompte.attendu) +
+    ' · écart <b>' + (r.decompte.ecart > 0 ? '+' : r.decompte.ecart < 0 ? '−' : '') + money(Math.abs(r.decompte.ecart)) + '</b>' +
+    (nAfter ? '<br><span class="sub">' + nAfter + ' vente' + (nAfter > 1 ? 's' : '') + ' depuis ce décompte : refaites-le en fin de service.</span>' : '') + '</div>';
+  if (r.mouvements.length) html += '<div class="gclist">' + r.mouvements.slice().reverse().map(function (m) {
+    return '<div class="row"><span>' + m.horodatage.slice(11, 16) + ' · ' + (m.type === 'retrait' ? 'Retrait' : 'Ajout') + (m.motif ? ' · ' + esc(m.motif) : '') + '</span><span>' + (m.type === 'retrait' ? '− ' : '+ ') + money(m.montant) + '</span></div>'; }).join('') + '</div>';
+  html += '<div class="actions stack"><button class="btn" data-a="close">Fermer</button><button class="btn" data-a="cfOpen" data-v="ajout">Ajout</button><button class="btn" data-a="cfOpen" data-v="retrait">Retrait</button>' +
+    '<button class="btn btn-primary" data-a="cfOpen" data-v="decompte">Décompte final</button></div></div></div>';
+  return html;
+}
+function vCaisseForm() {
+  var t = S.cfType, v = num(S.cfVal), r = caisseResume();
+  var titre = { fond: 'Fond de caisse', retrait: 'Retrait de cash', ajout: 'Ajout de cash', decompte: 'Décompte final' }[t];
+  var aide = { fond: 'Montant en cash dans le tiroir au début de la journée.', retrait: 'Cash sorti du tiroir (ex. mis au coffre).', ajout: 'Cash ajouté dans le tiroir (ex. monnaie).',
+               decompte: 'Comptez tout le cash du tiroir. Attendu : ' + money(r.cashAttendu) + '.' }[t];
+  var ok = t === 'fond' || t === 'decompte' ? S.cfVal.trim() !== '' && v >= 0 : v > 0;
+  return '<div class="overlay"><div class="modal"><h2>' + titre + '</h2><div class="sub">' + aide + '</div>' +
+    '<label class="f">Montant (€)<input type="text" inputmode="decimal" data-f="cfVal" value="' + esc(S.cfVal) + '" placeholder="0,00" autocomplete="off"></label>' +
+    (t === 'retrait' || t === 'ajout' ? '<label class="f">Motif (facultatif)<input type="text" data-f="cfMotif" value="' + esc(S.cfMotif) + '" placeholder="ex. coffre, monnaie" autocomplete="off"></label>' : '') +
+    (t === 'decompte' && S.cfVal.trim() !== '' ? '<div class="gcdec' + (Math.abs(v - r.cashAttendu) < 0.005 ? ' ok' : '') + '">Écart : <b>' + (v - r.cashAttendu > 0.004 ? '+' : v - r.cashAttendu < -0.004 ? '−' : '') + money(Math.abs(v - r.cashAttendu)) + '</b></div>' : '') +
+    '<div class="actions"><button class="btn" data-a="cfCancel">' + (S.cfFirst ? 'Plus tard' : 'Annuler') + '</button><button class="btn btn-primary" data-a="cfSave"' + (ok ? '' : ' disabled') + '>Enregistrer</button></div></div></div>';
+}
+
 function vFree() {
   return '<div class="overlay"><div class="modal"><h2>Article libre</h2>' +
     '<label class="f">Libellé<input type="text" data-f="freeLabel" value="' + esc(S.freeLabel) + '" placeholder="ex. Cocktail du jour" autocomplete="off"></label>' +
@@ -1254,6 +1399,8 @@ function render() {
   var act = document.activeElement, f = act && act.dataset ? act.dataset.f : null, pos = f ? act.selectionStart : null;
   var html = S.screen === 'home' ? vHome() : S.screen === 'setup' ? vSetup() : vPos();
   if (S.modal === 'free') html += vFree();
+  else if (S.modal === 'caisse') html += vCaisseGest();
+  else if (S.modal === 'cform') html += vCaisseForm();
   else if (S.modal === 'pay') html += vPay();
   else if (S.modal === 'json') html += vJson();
   else if (S.modal === 'days') html += vDays();
@@ -1268,6 +1415,15 @@ function render() {
   app.innerHTML = html;
   if (f) { var el = app.querySelector('[data-f="' + f + '"]'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
 }
+/* v20 : écran toujours allumé tant que l'app est au premier plan (API Screen Wake Lock) */
+var WAKE = null;
+function wakeOn() {
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || (WAKE && !WAKE.released)) return;
+  navigator.wakeLock.request('screen').then(function (l) { WAKE = l; }).catch(function () {});
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') wakeOn(); });
+document.addEventListener('pointerdown', wakeOn, true);
+wakeOn();
 document.addEventListener('click', function (e) {
   var el = e.target.closest('[data-a]');
   if (!el || el.disabled) return;
