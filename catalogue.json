@@ -1,7 +1,7 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 22,
+  "version": 23,
   "date": "2026-12-08",
   "pointsDeVente": [
     {
@@ -161,52 +161,59 @@
       "prefixe": false,
       "produits": [
         {
+          "id": "vins-2",
+          "libelle": "Vin chaud",
+          "prix": 3,
+          "ordre": 1,
+          "actif": true
+        },
+        {
           "id": "vin-rouge-verre",
           "libelle": "Vin rouge (verre)",
           "prix": 6,
-          "ordre": 1,
+          "ordre": 2,
           "actif": true
         },
         {
           "id": "vin-blanc-verre",
           "libelle": "Vin blanc (verre)",
           "prix": 6,
-          "ordre": 2,
+          "ordre": 3,
           "actif": true
         },
         {
           "id": "vin-rose-verre",
           "libelle": "Vin rosé (verre)",
           "prix": 6,
-          "ordre": 3,
+          "ordre": 4,
           "actif": true
         },
         {
           "id": "vin-rouge-bouteille",
           "libelle": "Vin rouge (bouteille)",
           "prix": 24,
-          "ordre": 4,
+          "ordre": 5,
           "actif": true
         },
         {
           "id": "vin-blanc-bouteille",
           "libelle": "Vin blanc (bouteille)",
           "prix": 24,
-          "ordre": 5,
+          "ordre": 6,
           "actif": true
         },
         {
           "id": "vin-rose-bouteille",
           "libelle": "Vin rosé (bouteille)",
           "prix": 24,
-          "ordre": 6,
+          "ordre": 7,
           "actif": true
         },
         {
           "id": "vins-1",
           "libelle": "Ticket sapin",
           "prix": 0,
-          "ordre": 7,
+          "ordre": 8,
           "actif": true
         }
       ]
