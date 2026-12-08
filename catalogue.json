@@ -1,7 +1,7 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 27,
+  "version": 28,
   "date": "2026-12-08",
   "pointsDeVente": [
     {
@@ -433,5 +433,23 @@
     "gestionCaisse": {
       "actif": false
     }
-  }
+  },
+  "offres": [
+    {
+      "id": "of-2-1-vin-chaud",
+      "libelle": "2 + 1 Vin chaud",
+      "actif": true,
+      "produitId": "vins-2",
+      "remise": {
+        "type": "lot",
+        "achetes": 2,
+        "offerts": 1
+      },
+      "pointsDeVente": [],
+      "dateDebut": "2026-12-10",
+      "dateFin": "2026-12-13",
+      "heureDebut": "17:30",
+      "heureFin": "19:00"
+    }
+  ]
 }
