@@ -1,8 +1,8 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 19,
-  "date": "2026-12-03",
+  "version": 20,
+  "date": "2026-12-08",
   "pointsDeVente": [
     {
       "id": "pdv1",
@@ -417,5 +417,11 @@
       ],
       "prefixe": false
     }
-  ]
+  ],
+  "parametres": {
+    "raccourciArticle": {
+      "actif": true,
+      "produitId": "vins-1"
+    }
+  }
 }
