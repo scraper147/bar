@@ -1,30 +1,17 @@
 {
-  "name": "Caisse Bar",
-  "short_name": "Caisse Bar",
-  "description": "Caisse de vente de boissons, fonctionne hors ligne.",
+  "name": "Admin Agri-Garden",
+  "short_name": "Admin",
+  "description": "Administration des caisses : bilan des ventes, catalogue publié sur GitHub.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "any",
-  "background_color": "#0B0F0B",
-  "theme_color": "#0B0F0B",
+  "background_color": "#0E150D",
+  "theme_color": "#0E150D",
   "icons": [
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    },
-    {
-      "src": "icons/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
