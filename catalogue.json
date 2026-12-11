@@ -1,8 +1,8 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 28,
-  "date": "2026-12-08",
+  "version": 29,
+  "date": "2026-12-11",
   "pointsDeVente": [
     {
       "id": "pdv1",
@@ -12,6 +12,11 @@
     {
       "id": "pdv2",
       "nom": "Bar 2",
+      "actif": true
+    },
+    {
+      "id": "pdv3",
+      "nom": "Snack",
       "actif": true
     }
   ],
