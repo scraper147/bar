@@ -1,7 +1,7 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 33,
+  "version": 34,
   "date": "2026-12-11",
   "pointsDeVente": [
     {
@@ -40,7 +40,7 @@
           "libelle": "Coca Zero",
           "prix": 3,
           "ordre": 2,
-          "actif": true
+          "actif": false
         },
         {
           "id": "softs-coca-light",
