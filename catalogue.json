@@ -1,7 +1,7 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 29,
+  "version": 30,
   "date": "2026-12-11",
   "pointsDeVente": [
     {
@@ -40,14 +40,14 @@
           "libelle": "Coca Zero",
           "prix": 3,
           "ordre": 2,
-          "actif": true
+          "actif": false
         },
         {
           "id": "softs-coca-light",
           "libelle": "Coca light",
           "prix": 3,
           "ordre": 3,
-          "actif": true
+          "actif": false
         },
         {
           "id": "soft-red-bull",
@@ -90,6 +90,13 @@
           "prix": 3,
           "ordre": 9,
           "actif": true
+        },
+        {
+          "id": "softs-2",
+          "libelle": "Jus de pomme chaud",
+          "prix": 3,
+          "ordre": 10,
+          "actif": true
         }
       ]
     },
@@ -110,7 +117,7 @@
         {
           "id": "biere-bertinchamps-framboise",
           "libelle": "Bertinchamps Framboise 4,2 %",
-          "prix": 3,
+          "prix": 4,
           "ordre": 2,
           "actif": true
         },
@@ -133,19 +140,19 @@
           "libelle": "Bertinchamps Hivers",
           "prix": 3,
           "ordre": 5,
-          "actif": true
+          "actif": false
         },
         {
           "id": "bieres-bertinchamps-ipa",
           "libelle": "Bertinchamps IPA",
-          "prix": 3,
+          "prix": 4,
           "ordre": 6,
           "actif": true
         },
         {
           "id": "bieres-bertinchamps-legere",
           "libelle": "Bertinchamps légère",
-          "prix": 3,
+          "prix": 4,
           "ordre": 7,
           "actif": true
         },
@@ -154,7 +161,7 @@
           "libelle": "Desperados",
           "prix": 6,
           "ordre": 8,
-          "actif": true
+          "actif": false
         }
       ]
     },
@@ -242,7 +249,7 @@
           "libelle": "Grey Goose (verre)",
           "prix": 15,
           "ordre": 2,
-          "actif": true
+          "actif": false
         },
         {
           "id": "alcool-eristoff-rouge-verre",
@@ -300,7 +307,7 @@
           "libelle": "Grey Goose (bouteille)",
           "prix": 153,
           "ordre": 2,
-          "actif": true
+          "actif": false
         },
         {
           "id": "alcool-eristoff-rouge-bouteille",
@@ -343,7 +350,7 @@
       "id": "cocktails",
       "nom": "Cocktails",
       "ordre": 6,
-      "actif": true,
+      "actif": false,
       "prefixe": false,
       "produits": [
         {
@@ -386,7 +393,7 @@
         {
           "id": "bulles-champagne-verre",
           "libelle": "Champagne (verre)",
-          "prix": 12,
+          "prix": 9,
           "ordre": 2,
           "actif": true
         },
@@ -413,17 +420,38 @@
       "actif": true,
       "produits": [
         {
-          "id": "nourritue-hamburger",
-          "libelle": "Hamburger",
-          "prix": 10,
+          "id": "nourritu-1",
+          "libelle": "Chips",
+          "prix": 3,
           "ordre": 1,
           "actif": true
         },
         {
-          "id": "nourritu-1",
-          "libelle": "Chips",
-          "prix": 3,
+          "id": "nourritue-hamburger",
+          "libelle": "Hamburger",
+          "prix": 12,
           "ordre": 2,
+          "actif": true
+        },
+        {
+          "id": "nourritu-2",
+          "libelle": "Pomme de terre foie gras",
+          "prix": 9,
+          "ordre": 3,
+          "actif": true
+        },
+        {
+          "id": "nourritu-3",
+          "libelle": "Escagots à l’ail (4pcs)",
+          "prix": 6,
+          "ordre": 4,
+          "actif": true
+        },
+        {
+          "id": "nourritu-4",
+          "libelle": "Escargots à l’ail (8pcs)",
+          "prix": 10,
+          "ordre": 5,
           "actif": true
         }
       ],
