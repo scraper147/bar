@@ -1,7 +1,7 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 32,
+  "version": 33,
   "date": "2026-12-11",
   "pointsDeVente": [
     {
@@ -96,6 +96,13 @@
           "libelle": "Jus de pomme chaud",
           "prix": 3,
           "ordre": 10,
+          "actif": true
+        },
+        {
+          "id": "softs-3",
+          "libelle": "Jus de pomme chaud cognac",
+          "prix": 6,
+          "ordre": 11,
           "actif": true
         }
       ]
