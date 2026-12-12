@@ -1,8 +1,8 @@
 {
   "format": "caisse-bar/catalogue",
   "formatVersion": 1,
-  "version": 34,
-  "date": "2026-12-11",
+  "version": 35,
+  "date": "2026-12-12",
   "pointsDeVente": [
     {
       "id": "pdv1",
@@ -462,9 +462,9 @@
           "actif": true
         },
         {
-          "id": "nourritu-3",
-          "libelle": "Escagots à l’ail (4pcs)",
-          "prix": 6,
+          "id": "nourritu-5",
+          "libelle": "Tartifflette ",
+          "prix": 12,
           "ordre": 4,
           "actif": true
         },
@@ -473,6 +473,13 @@
           "libelle": "Escargots à l’ail (8pcs)",
           "prix": 10,
           "ordre": 5,
+          "actif": true
+        },
+        {
+          "id": "nourritu-3",
+          "libelle": "Escagots à l’ail (4pcs)",
+          "prix": 6,
+          "ordre": 6,
           "actif": true
         }
       ],
